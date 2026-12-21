@@ -71,7 +71,7 @@ TX-000002 | 2024-01-10 | income  | salary    |    3000000 |
 
 복구하려면 백업 zip을 데이터 폴더에 풀어 덮어씁니다.
 
-`transactions.jsonl`은 항상 날짜, id 번호 오름차순으로 저장합니다. 직접 고쳐서 순서가 어긋나거나 형식이 깨지면 프로그램은 그 줄을 알려 주고 중단합니다. 건너뛰면 다음 저장 때 그 줄이 사라지기 때문입니다.
+`transactions.jsonl`은 항상 최신순(날짜, id 번호 내림차순)으로 저장합니다. 직접 고쳐서 순서가 어긋나거나 형식이 깨지면 프로그램은 그 줄을 알려 주고 중단합니다. 건너뛰면 다음 저장 때 그 줄이 사라지기 때문입니다.
 
 ## CSV 스키마 (import / export)
 
@@ -94,7 +94,7 @@ date,type,category,amount,memo,tags
 - 잘못된 행은 건너뛰고 행 번호(머리글이 1행)와 사유를 출력합니다. 나머지는 저장하며 종료 코드는 0입니다.
 - 필수 열이 없거나, UTF-8이 아니거나, 따옴표가 깨진 파일은 아무것도 저장하지 않고 실패합니다.
 - id 열이 없으므로 중복을 검사하지 않습니다. 같은 파일을 두 번 가져오면 두 번 저장됩니다.
-- export는 날짜 오름차순이며 데이터 폴더 안에는 만들 수 없습니다. `--month`와 `--from`/`--to`를 함께 주면 겹치는 기간만 내보냅니다.
+- export는 최신순이며 데이터 폴더에는 만들 수 없습니다. `--month`와 `--from`/`--to`를 함께 주면 겹치는 기간만 내보냅니다.
 
 ## 동작 규칙
 
@@ -131,12 +131,13 @@ date,type,category,amount,memo,tags
 
 ```
 budget_app/
-  cli.py           명령행 해석, 입력, 출력
+  cli.py           명령과 옵션 정의
+  commands.py      명령별 입력, 검증, 출력
   services.py      거래, 카테고리, 예산의 업무 규칙
   csv_service.py   CSV import/export
   backup.py        백업
   repositories.py  저장 파일별 저장소
-  storage.py       JSONL 스트리밍 읽기와 원자적 쓰기
+  storage.py       JSONL 한 줄씩 읽기와 원자적 쓰기
   models.py        dataclass
   validators.py    입력 검증
   formatters.py    표 정렬
@@ -149,4 +150,4 @@ python -m unittest
 uvx ruff format --check . && uvx ruff check .   # 개발용 (uv 필요)
 ```
 
-설계 결정은 [docs/PLAN.md](docs/PLAN.md), 구현 방식 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md)에 있습니다.
+설계 결정은 [docs/DESIGN.md](docs/DESIGN.md), 코드 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md)에 있습니다.
