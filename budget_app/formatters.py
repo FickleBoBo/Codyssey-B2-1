@@ -52,22 +52,24 @@ def format_transaction(tx: Transaction, width: int) -> str:
     return " | ".join(columns).rstrip()
 
 
+def _format_budget(summary: MonthlySummary) -> list[str]:
+    if summary.budget is None:
+        return []
+    lines = [f"예산: {summary.budget}원 (사용률 {summary.budget_usage:.1f}%)"]
+    if summary.over_budget:
+        lines.append(f"[경고] 예산을 {summary.over_budget}원 초과했습니다.")
+    return lines
+
+
 def format_summary(summary: MonthlySummary) -> list[str]:
     if summary.count == 0:
-        lines = [f"{summary.month}: 데이터 없음"]
-        if summary.budget is not None:
-            lines.append(f"예산: {summary.budget}원")
-        return lines
+        return [f"{summary.month}: 데이터 없음", *_format_budget(summary)]
     lines = [
         f"총 수입: {summary.income}원",
         f"총 지출: {summary.expense}원",
         f"잔액: {summary.balance}원",
     ]
-    if summary.budget is not None:
-        lines.append(f"예산: {summary.budget}원 (사용률 {summary.budget_usage:.1f}%)")
-        if summary.over_budget:
-            lines.append(f"[경고] 예산을 {summary.over_budget}원 초과했습니다.")
-    lines.append("")
+    lines += [*_format_budget(summary), ""]
     if not summary.top_expenses:
         lines.append("지출 내역이 없습니다.")
         return lines

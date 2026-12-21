@@ -30,6 +30,8 @@ cli → services → repositories → storage
 | [`services.py`](../budget_app/services.py) | 업무 규칙 | `input()`, `print()` |
 | [`cli.py`](../budget_app/cli.py) | 옵션, 입력, 출력, 종료 코드 | 파일 구조 |
 
+[`csv_service.py`](../budget_app/csv_service.py)는 서비스 계층이지만 CSV 파일을 직접 읽고 씁니다. CSV는 저장소가 아니라 외부와 주고받는 형식이기 때문입니다. [`backup.py`](../budget_app/backup.py)는 업무 규칙 없이 데이터 파일을 묶기만 해서 CLI가 바로 호출합니다.
+
 예를 들어 저장 포맷을 바꾸면 `storage.py`와 `repositories.py`만, 문구를 바꾸면 `cli.py`와 `formatters.py`만 고치면 됩니다. 서비스가 `print()`를 쓰지 않으므로 화면 없이 시험할 수 있습니다.
 
 ## 3. yield 제너레이터 스트리밍

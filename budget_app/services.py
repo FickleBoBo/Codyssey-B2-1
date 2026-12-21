@@ -43,7 +43,8 @@ class CategoryService:
         self._categories.add(name)
 
     def remove(self, name: str) -> None:
-        if name not in self._categories.names():
+        names = self._categories.names()
+        if name not in names:
             raise NotFoundError(
                 f"없는 카테고리입니다: {name}", "category list로 확인해 주세요."
             )
@@ -54,6 +55,12 @@ class CategoryService:
             raise ConflictError(
                 f"사용 중인 카테고리는 삭제할 수 없습니다: {name} ({used}건)",
                 f"search --category {name} 로 확인한 뒤 수정하거나 삭제해 주세요.",
+            )
+        if len(names) == 1:
+            # 비우면 다음 실행에서 기본 카테고리가 다시 생겨 지운 것이 되살아난다.
+            raise ConflictError(
+                f"마지막 카테고리는 삭제할 수 없습니다: {name}",
+                "category add로 다른 카테고리를 먼저 등록해 주세요.",
             )
         self._categories.remove(name)
 

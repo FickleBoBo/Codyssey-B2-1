@@ -43,6 +43,20 @@ class BasicCliTest(CliTestCase):
         self.assertEqual(self.run_cli("category", "remove", "--name", "etc")[0], 0)
         self.assertNotIn("etc", self.run_cli("category", "list")[1])
 
+    def test_last_category_cannot_be_removed(self):
+        for name in ("food", "transport", "rent", "salary"):
+            self.assertEqual(self.run_cli("category", "remove", "--name", name)[0], 0)
+        code, _, err = self.run_cli("category", "remove", "--name", "etc")
+        self.assertEqual(code, 1)
+        self.assertIn("마지막 카테고리", err)
+        self.assertEqual(self.run_cli("category", "list")[1], "- etc\n")
+
+    def test_dash_value_with_equals(self):
+        self.add("2024-01-01", 1)
+        code, _, err = self.run_cli("update", "--id", "TX-000001", "--memo=-할인")
+        self.assertEqual(code, 0, err)
+        self.assertIn("-할인", self.run_cli("list")[1])
+
     def test_log_has_no_memo(self):
         self.add("2024-01-01", 1, memo="비밀메모")
         log = (self.data_dir / "app.log").read_text(encoding="utf-8")

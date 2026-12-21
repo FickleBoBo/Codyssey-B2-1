@@ -48,23 +48,23 @@ def parse_month(value: str) -> str:
     raise ValidationError("월 형식이 올바르지 않습니다 (YYYY-MM).", "예: 2024-01")
 
 
-def _positive(value: str, label: str, example: str) -> int:
+def _positive(value: str, subject: str, example: str) -> int:
     text = value.strip()
     if len(text) <= MAX_AMOUNT_DIGITS and _DIGITS.fullmatch(text) and int(text) > 0:
         return int(text)
     raise ValidationError(
-        f"{label}은(는) 1 이상의 정수여야 합니다.",
+        f"{subject} 1 이상의 정수여야 합니다.",
         f"숫자만 입력해 주세요 (최대 {MAX_AMOUNT_DIGITS}자리). 예: {example}",
     )
 
 
 def parse_amount(value: str) -> int:
-    return _positive(value, "금액", "15000")
+    return _positive(value, "금액은", "15000")
 
 
 def parse_count(value: str) -> int:
     """--limit, --top 값."""
-    return _positive(value, "개수", "10")
+    return _positive(value, "개수는", "10")
 
 
 def parse_type(value: str) -> str:

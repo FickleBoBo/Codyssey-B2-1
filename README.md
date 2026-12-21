@@ -29,6 +29,9 @@ python -m budget_app search --category food --q 점심 --tag meal
 python -m budget_app update --id TX-000001 --amount 18000 --memo "저녁"
 python -m budget_app delete --id TX-000001
 
+# "-"로 시작하는 값은 "="로 붙여 씁니다
+python -m budget_app update --id TX-000001 --memo=-할인
+
 # 예산과 월별 요약
 python -m budget_app budget set --month 2024-01 --amount 500000
 python -m budget_app budget show --month 2024-01
@@ -99,7 +102,7 @@ date,type,category,amount,memo,tags
 | --- | --- |
 | 최신순 | 거래 날짜 내림차순, 같은 날짜는 id 내림차순 |
 | 기본 카테고리 | 카테고리 파일이 없거나 비면 `food, transport, rent, salary, etc` 생성 |
-| 카테고리 삭제 | 사용 중이면 차단하고 사용 건수를 알림 |
+| 카테고리 삭제 | 사용 중이면 차단하고 사용 건수를 알림. 마지막 1개도 차단 |
 | update | 옵션 방식. 하나 이상 지정. `--memo ""`, `--tags ""`는 비우기 |
 | delete | 확인 질문 없이 삭제. 삭제한 id는 다시 쓰지 않음 |
 | list 기본값 | 20건 |

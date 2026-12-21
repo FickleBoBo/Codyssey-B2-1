@@ -14,6 +14,12 @@ class BudgetSummaryTest(CliTestCase):
         self.add("2024-02-01", 1)
         self.assertEqual(self.summary(), "2024-01: 데이터 없음\n")
 
+    def test_empty_month_with_budget(self):
+        self.run_cli("budget", "set", "--month", "2024-01", "--amount", "900")
+        self.assertEqual(
+            self.summary(), "2024-01: 데이터 없음\n예산: 900원 (사용률 0.0%)\n"
+        )
+
     def test_totals_top_and_budget(self):
         self.add("2024-01-01", 3000, category="salary", type_="income")
         self.add("2024-01-02", 500, category="rent")
