@@ -103,6 +103,30 @@ class TransactionChanges:
 
 
 @dataclass(frozen=True)
+class MonthlySummary:
+    month: str
+    count: int
+    income: int
+    expense: int
+    top_expenses: tuple[tuple[str, int], ...]
+    budget: int | None
+
+    @property
+    def balance(self) -> int:
+        return self.income - self.expense
+
+    @property
+    def budget_usage(self) -> float | None:
+        """예산 대비 지출 비율(%)."""
+        return None if self.budget is None else self.expense / self.budget * 100
+
+    @property
+    def over_budget(self) -> int:
+        """예산을 넘긴 금액. 넘지 않았거나 예산이 없으면 0."""
+        return 0 if self.budget is None else max(self.expense - self.budget, 0)
+
+
+@dataclass(frozen=True)
 class Budget:
     month: str
     amount: int

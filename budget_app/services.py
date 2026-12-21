@@ -1,11 +1,19 @@
 """업무 규칙. input()과 print()를 쓰지 않는다."""
 
 import itertools
+from collections import Counter
 from collections.abc import Iterator
 
 from .errors import ConflictError, NotFoundError, ValidationError
-from .models import NewTransaction, SearchFilter, Transaction, TransactionChanges
-from .repositories import CategoryStore, TransactionRepository
+from .models import (
+    Budget,
+    MonthlySummary,
+    NewTransaction,
+    SearchFilter,
+    Transaction,
+    TransactionChanges,
+)
+from .repositories import BudgetStore, CategoryStore, TransactionRepository
 
 
 class CategoryService:
@@ -93,3 +101,42 @@ class TransactionService:
                 "list 또는 search로 id를 확인해 주세요.",
             )
         return found
+
+
+class BudgetService:
+    def __init__(
+        self, budgets: BudgetStore, transactions: TransactionRepository
+    ) -> None:
+        self._budgets = budgets
+        self._transactions = transactions
+
+    def set(self, month: str, amount: int) -> None:
+        self._budgets.save(Budget(month, amount))
+
+    def get(self, month: str) -> Budget | None:
+        return self._budgets.get(month)
+
+    def summarize(self, month: str, top: int) -> MonthlySummary:
+        count = income = expense = 0
+        by_category: Counter[str] = Counter()
+        for tx in self._transactions.iter_oldest_first():
+            if tx.date[:7] > month:
+                break  # 날짜순이므로 이후에는 해당 월이 없다.
+            if tx.date[:7] < month:
+                continue
+            count += 1
+            if tx.type == "income":
+                income += tx.amount
+            else:
+                expense += tx.amount
+                by_category[tx.category] += tx.amount
+        ranked = sorted(by_category.items(), key=lambda item: (-item[1], item[0]))
+        budget = self._budgets.get(month)
+        return MonthlySummary(
+            month=month,
+            count=count,
+            income=income,
+            expense=expense,
+            top_expenses=tuple(ranked[:top]),
+            budget=None if budget is None else budget.amount,
+        )

@@ -24,10 +24,11 @@ from .models import (
     TransactionChanges,
 )
 from .repositories import BudgetStore, CategoryStore, TransactionRepository
-from .services import CategoryService, TransactionService
+from .services import BudgetService, CategoryService, TransactionService
 
 DEFAULT_DATA_DIR = "data"
 DEFAULT_LIMIT = "20"
+DEFAULT_TOP = "3"
 
 T = TypeVar("T")
 
@@ -42,6 +43,7 @@ class App:
         budget_store = BudgetStore(data_dir)
         self.categories = CategoryService(category_store, transaction_repository)
         self.transactions = TransactionService(transaction_repository, self.categories)
+        self.budgets = BudgetService(budget_store, transaction_repository)
 
         data_dir.mkdir(parents=True, exist_ok=True)
         transaction_repository.initialize()
@@ -176,6 +178,34 @@ def category_remove(app: App, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+@logged
+def summary(app: App, args: argparse.Namespace) -> int:
+    month = validators.parse_month(args.month)
+    top = validators.parse_count(args.top)
+    print("\n".join(formatters.format_summary(app.budgets.summarize(month, top))))
+    return EXIT_OK
+
+
+@logged
+def budget_set(app: App, args: argparse.Namespace) -> int:
+    month = validators.parse_month(args.month)
+    amount = validators.parse_amount(args.amount)
+    app.budgets.set(month, amount)
+    print(f"[저장 완료] {month} 예산 {amount}원")
+    return EXIT_OK
+
+
+@logged
+def budget_show(app: App, args: argparse.Namespace) -> int:
+    month = validators.parse_month(args.month)
+    budget = app.budgets.get(month)
+    if budget is None:
+        print(f"{month}: 설정된 예산이 없습니다.")
+    else:
+        print(f"{month} 예산 {budget.amount}원")
+    return EXIT_OK
+
+
 class Parser(argparse.ArgumentParser):
     """사용법 오류도 [오류]/[힌트] 형식으로 출력한다."""
 
@@ -246,6 +276,20 @@ def build_parser() -> argparse.ArgumentParser:
 
     sub = command(commands, "delete", "거래 삭제", delete)
     sub.add_argument("--id", required=True, help="거래 id")
+
+    sub = command(commands, "summary", "월별 요약", summary)
+    sub.add_argument("--month", required=True, help="YYYY-MM")
+    sub.add_argument(
+        "--top", default=DEFAULT_TOP, help=f"지출 상위 개수 (기본: {DEFAULT_TOP})"
+    )
+
+    budget = command(commands, "budget", "월 예산 설정/조회")
+    actions = budget.add_subparsers(title="동작", required=True, metavar="<action>")
+    sub = command(actions, "set", "예산 저장", budget_set)
+    sub.add_argument("--month", required=True, help="YYYY-MM")
+    sub.add_argument("--amount", required=True, help="양의 정수")
+    sub = command(actions, "show", "예산 조회", budget_show)
+    sub.add_argument("--month", required=True, help="YYYY-MM")
 
     category = command(commands, "category", "카테고리 관리")
     actions = category.add_subparsers(title="동작", required=True, metavar="<action>")
