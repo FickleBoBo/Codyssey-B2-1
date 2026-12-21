@@ -88,7 +88,7 @@ class BasicCliTest(CliTestCase):
     def test_every_help(self):
         commands = [(), ("add",), ("list",), ("search",), ("update",), ("delete",)]
         commands += [("summary",), ("budget",), ("budget", "set"), ("budget", "show")]
-        commands += [("category",)]
+        commands += [("export",), ("import",), ("category",)]
         commands += [("category", name) for name in ("add", "list", "remove")]
         for argv in commands:
             with self.subTest(argv=argv):

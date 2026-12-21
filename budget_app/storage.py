@@ -76,6 +76,15 @@ def read_jsonl_reverse(path: Path, block_size: int = BLOCK_SIZE) -> Iterator[Rec
             yield _parse(path, raw)
 
 
+def _file_mode(path: Path) -> int:
+    """기존 파일의 권한을 유지하고, 새 파일이면 umask를 따른다."""
+    if path.exists():
+        return path.stat().st_mode & 0o777
+    mask = os.umask(0)
+    os.umask(mask)
+    return 0o666 & ~mask
+
+
 @contextmanager
 def atomic_write(path: Path, mode: str = "w") -> Iterator[IO[Any]]:
     """같은 폴더의 임시 파일에 쓴 뒤 os.replace로 교체한다.
@@ -87,6 +96,7 @@ def atomic_write(path: Path, mode: str = "w") -> Iterator[IO[Any]]:
         dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
     )
     temp = Path(temp_name)
+    temp.chmod(_file_mode(path))  # mkstemp는 0600으로 만든다.
     text_options = {} if "b" in mode else {"encoding": "utf-8", "newline": ""}
     try:
         with open(descriptor, mode, **text_options) as file:

@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import NoReturn, TypeVar
 
 from . import formatters, validators
+from .csv_service import CsvService
 from .decorators import (
     EXIT_OK,
     EXIT_USAGE,
@@ -44,6 +45,7 @@ class App:
         self.categories = CategoryService(category_store, transaction_repository)
         self.transactions = TransactionService(transaction_repository, self.categories)
         self.budgets = BudgetService(budget_store, transaction_repository)
+        self.csv = CsvService(transaction_repository, self.categories, data_dir)
 
         data_dir.mkdir(parents=True, exist_ok=True)
         transaction_repository.initialize()
@@ -206,6 +208,36 @@ def budget_show(app: App, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+@logged
+def export(app: App, args: argparse.Namespace) -> int:
+    month = _optional(args.month, validators.parse_month)
+    date_from = _optional(args.date_from, validators.parse_date)
+    date_to = _optional(args.date_to, validators.parse_date)
+    if month is None and (date_from is None or date_to is None):
+        raise ValidationError(
+            "내보낼 기간이 필요합니다.",
+            "--month YYYY-MM 또는 --from 과 --to 를 함께 지정해 주세요.",
+        )
+    validators.check_range(date_from, date_to)
+    if month is not None:
+        # 날짜는 문자열 순서가 곧 시간 순서라 31일이 없는 달에도 맞다.
+        date_from = max(date_from or "", f"{month}-01")
+        date_to = min(date_to or "9999-99-99", f"{month}-31")
+    criteria = SearchFilter(date_from=date_from, date_to=date_to)
+    count = app.csv.export(Path(args.out), criteria)
+    print(f"[완료] {args.out} ({count} records)")
+    return EXIT_OK
+
+
+@logged
+def import_transactions(app: App, args: argparse.Namespace) -> int:
+    result = app.csv.import_file(Path(args.source))
+    for number, reason in result.skipped:
+        print(f"[건너뜀] {number}행: {formatters.clean(reason)}", file=sys.stderr)
+    print(f"[완료] imported={result.imported}, skipped={len(result.skipped)}")
+    return EXIT_OK
+
+
 class Parser(argparse.ArgumentParser):
     """사용법 오류도 [오류]/[힌트] 형식으로 출력한다."""
 
@@ -290,6 +322,16 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument("--amount", required=True, help="양의 정수")
     sub = command(actions, "show", "예산 조회", budget_show)
     sub.add_argument("--month", required=True, help="YYYY-MM")
+
+    sub = command(commands, "export", "CSV로 내보내기", export)
+    sub.add_argument("--out", required=True, help="만들 CSV 파일")
+    sub.add_argument("--month", help="YYYY-MM")
+    _add_period(sub)
+
+    sub = command(commands, "import", "CSV에서 가져오기", import_transactions)
+    sub.add_argument(
+        "--from", dest="source", required=True, help="읽을 CSV 파일 (UTF-8)"
+    )
 
     category = command(commands, "category", "카테고리 관리")
     actions = category.add_subparsers(title="동작", required=True, metavar="<action>")

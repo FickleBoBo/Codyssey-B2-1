@@ -127,6 +127,13 @@ class MonthlySummary:
 
 
 @dataclass(frozen=True)
+class ImportResult:
+    imported: int
+    skipped: tuple[tuple[int, str], ...]
+    """(행 번호, 사유)"""
+
+
+@dataclass(frozen=True)
 class Budget:
     month: str
     amount: int
