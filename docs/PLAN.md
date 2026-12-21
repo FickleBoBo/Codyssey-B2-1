@@ -1,6 +1,6 @@
 # budget_app 설계 및 구현 계획
 
-Codyssey B2-1 "나만의 용돈 기입장" 미션의 설계 문서다. 상태: **승인** (2026-12-21), 구현 진행.
+Codyssey B2-1 "나만의 용돈 기입장" 미션의 설계 문서다. 상태: **승인** (2026-12-21), M1~M8 구현 완료. 보너스 중 반복 내역은 미구현.
 
 ## 1. 미션 해석
 
@@ -98,7 +98,9 @@ budget_app/
   validators.py    문자열 → 검증된 값
   storage.py       JSONL 양방향 리더, 원자 쓰기
   repositories.py  TransactionRepository, CategoryStore, BudgetStore
-  services.py      TransactionService, BudgetService, CsvService
+  services.py      TransactionService, CategoryService, BudgetService
+  csv_service.py   CsvService
+  backup.py        create_backup
   decorators.py    @handle_errors, @logged
   errors.py        AppError(message, hint)와 하위 클래스
   formatters.py    표 정렬
@@ -167,11 +169,11 @@ M8의 설명 자료(`docs/EXPLAIN.md`)는 3장의 과제 목표 5개를 실제 �
 
 ## 10. 제출 전 점검표
 
-- [ ] 10개 기능 동작
-- [ ] 모든 명령과 하위 명령의 `--help`
-- [ ] 거래 파일을 `read()`, `readlines()`, `list()`로 통째로 올리는 코드 없음
-- [ ] transactions, categories, budgets 파일 분리
-- [ ] 어떤 입력에도 스택트레이스 없음, 오류 시 0이 아닌 종료 코드
-- [ ] Python 3.10에서 테스트 통과
-- [ ] 표준 라이브러리만 import
-- [ ] README: 실행 방법, 저장 위치와 형식, 명령 예시, CSV 스키마, 2장의 결정 사항
+- [x] 10개 기능 동작
+- [x] 모든 명령과 하위 명령의 `--help`
+- [x] 거래 파일을 `read()`, `readlines()`, `list()`로 통째로 올리는 코드 없음
+- [x] transactions, categories, budgets 파일 분리
+- [x] 어떤 입력에도 스택트레이스 없음, 오류 시 0이 아닌 종료 코드
+- [x] Python 3.10에서 테스트 통과
+- [x] 표준 라이브러리만 import
+- [x] README: 실행 방법, 저장 위치와 형식, 명령 예시, CSV 스키마, 2장의 결정 사항

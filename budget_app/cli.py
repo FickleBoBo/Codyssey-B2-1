@@ -4,10 +4,12 @@ import argparse
 import logging
 import sys
 from collections.abc import Callable, Iterable
+from datetime import datetime
 from pathlib import Path
 from typing import NoReturn, TypeVar
 
 from . import formatters, validators
+from .backup import create_backup
 from .csv_service import CsvService
 from .decorators import (
     EXIT_OK,
@@ -238,6 +240,13 @@ def import_transactions(app: App, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
+@logged
+def backup(app: App, args: argparse.Namespace) -> int:
+    path = create_backup(app.data_dir, datetime.now())
+    print(f"[백업 완료] {path}")
+    return EXIT_OK
+
+
 class Parser(argparse.ArgumentParser):
     """사용법 오류도 [오류]/[힌트] 형식으로 출력한다."""
 
@@ -332,6 +341,8 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument(
         "--from", dest="source", required=True, help="읽을 CSV 파일 (UTF-8)"
     )
+
+    command(commands, "backup", "데이터 파일 백업 (zip)", backup)
 
     category = command(commands, "category", "카테고리 관리")
     actions = category.add_subparsers(title="동작", required=True, metavar="<action>")
