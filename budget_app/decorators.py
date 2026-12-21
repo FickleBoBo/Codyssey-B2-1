@@ -10,6 +10,8 @@ from collections.abc import Callable
 from .errors import AppError
 
 logger = logging.getLogger("budget_app")
+# 로그 파일을 열기 전에 실패해도 화면에 스택트레이스가 찍히지 않게 한다.
+logger.addHandler(logging.NullHandler())
 
 EXIT_OK = 0
 EXIT_ERROR = 1

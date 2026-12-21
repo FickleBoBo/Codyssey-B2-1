@@ -7,7 +7,6 @@ from pathlib import Path
 from ..domain import validators
 from ..domain.models import ImportResult, NewTransaction, Transaction
 from ..errors import ValidationError
-from ..storage import jsonl
 from ..storage.repositories import TransactionRepository
 from .ledger import CategoryService
 
@@ -30,7 +29,8 @@ class CsvService:
         """rows를 받은 순서대로 내보내고 건수를 반환한다."""
         self._check_output(path)
         count = 0
-        with jsonl.atomic_write(path) as file:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("w", encoding="utf-8", newline="") as file:
             writer = csv.writer(file)
             writer.writerow(COLUMNS)
             for tx in rows:
@@ -47,14 +47,16 @@ class CsvService:
                 "--out이 폴더입니다.", "파일 이름까지 지정해 주세요. 예: export.csv"
             )
         folder = path.parent.resolve()
-        # 원본과 백업을 덮어쓰지 않도록 데이터 폴더와 그 하위 폴더를 막는다.
-        for parent in [folder, *folder.parents]:
-            # samefile: 대소문자가 달라도 같은 폴더인지 알아낸다.
-            if parent.exists() and parent.samefile(self._data_dir):
-                raise ValidationError(
-                    "데이터 폴더 안에는 내보낼 수 없습니다.",
-                    "--out을 다른 폴더로 지정해 주세요.",
-                )
+        # 원본 데이터를 덮어쓰지 않도록 데이터 폴더와 그 하위 폴더를 막는다.
+        # samefile: 대소문자가 달라도 같은 폴더인지 알아낸다.
+        if any(
+            parent.exists() and parent.samefile(self._data_dir)
+            for parent in [folder, *folder.parents]
+        ):
+            raise ValidationError(
+                "데이터 폴더 안에는 내보낼 수 없습니다.",
+                "--out을 다른 폴더로 지정해 주세요.",
+            )
 
     def import_file(self, path: Path) -> ImportResult:
         """유효한 행을 한 번에 저장한다. 잘못된 행은 건너뛰고 사유를 남긴다."""

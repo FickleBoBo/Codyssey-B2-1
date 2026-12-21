@@ -1,11 +1,6 @@
-"""콘솔 출력 형식. 한글처럼 폭이 2칸인 문자를 고려해 열을 맞춘다."""
-
-import unicodedata
-from collections.abc import Iterable
+"""콘솔 출력 형식."""
 
 from ..domain.models import MonthlySummary, Transaction
-
-AMOUNT_WIDTH = 10
 
 
 def clean(text: str) -> str:
@@ -13,39 +8,12 @@ def clean(text: str) -> str:
     return "".join(char if char.isprintable() else " " for char in text)
 
 
-def display_width(text: str) -> int:
-    """터미널에서 차지하는 칸 수. 한글처럼 넓은 문자는 2칸이다."""
-    width = 0
-    for char in text:
-        if unicodedata.east_asian_width(char) in ("W", "F"):
-            width += 2
-        else:
-            width += 1
-    return width
-
-
-def pad(text: str, width: int) -> str:
-    return text + " " * max(width - display_width(text), 0)
-
-
-def category_width(names: Iterable[str]) -> int:
-    """행을 모아 두지 않고 출력할 수 있도록 열 너비를 미리 정한다."""
-    return max((display_width(name) for name in names), default=0)
-
-
-def format_transaction(tx: Transaction, width: int) -> str:
+def format_transaction(tx: Transaction) -> str:
     memo = clean(tx.memo)
     if tx.tags:
         tags = " ".join(f"#{clean(tag)}" for tag in tx.tags)
         memo = f"{memo} {tags}".lstrip()
-    columns = [
-        tx.id,
-        tx.date,
-        pad(tx.type, 7),
-        pad(tx.category, width),
-        f"{tx.amount:>{AMOUNT_WIDTH}}",
-        memo,
-    ]
+    columns = [tx.id, tx.date, tx.type, tx.category, str(tx.amount), memo]
     return " | ".join(columns).rstrip()
 
 

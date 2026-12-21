@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
-from ..decorators import EXIT_USAGE, handle_errors, logger, print_error
+from ..decorators import EXIT_USAGE, handle_errors, print_error
 from . import commands
 
 DEFAULT_DATA_DIR = "data"
@@ -16,10 +16,6 @@ DEFAULT_TOP = "3"
 
 class Parser(argparse.ArgumentParser):
     """사용법 오류도 [오류]/[힌트] 형식으로 출력한다."""
-
-    def __init__(self, *args, **kwargs) -> None:
-        kwargs.setdefault("allow_abbrev", False)
-        super().__init__(*args, **kwargs)
 
     def error(self, message: str) -> NoReturn:
         print_error(
@@ -123,10 +119,6 @@ def build_parser() -> argparse.ArgumentParser:
         "--from", dest="source", required=True, help="읽을 CSV 파일 (UTF-8)"
     )
 
-    _add_command(
-        subparsers, common, "backup", "데이터 파일 백업 (zip)", commands.backup
-    )
-
     category = _add_command(subparsers, common, "category", "카테고리 관리")
     actions = category.add_subparsers(title="동작", required=True, metavar="<action>")
     _add_command(actions, common, "list", "카테고리 목록", commands.category_list)
@@ -141,20 +133,14 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _configure_logging(data_dir: Path) -> None:
-    for handler in list(logger.handlers):
-        logger.removeHandler(handler)
-        handler.close()
-    logger.setLevel(logging.INFO)
-    logger.propagate = False
-    try:
-        data_dir.mkdir(parents=True, exist_ok=True)
-        handler = logging.FileHandler(data_dir / "app.log", encoding="utf-8")
-    except OSError:
-        # 로그를 못 써도 명령은 진행한다. 폴더 문제는 App에서 다시 드러난다.
-        logger.addHandler(logging.NullHandler())
-        return
-    handler.setFormatter(logging.Formatter("%(asctime)s %(levelname)s %(message)s"))
-    logger.addHandler(handler)
+    data_dir.mkdir(parents=True, exist_ok=True)
+    logging.basicConfig(
+        filename=data_dir / "app.log",
+        encoding="utf-8",
+        level=logging.INFO,
+        format="%(asctime)s %(levelname)s %(message)s",
+        force=True,  # 이전 설정을 버리고 이번 데이터 폴더에 기록한다.
+    )
 
 
 @handle_errors

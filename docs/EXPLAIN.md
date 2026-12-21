@@ -11,25 +11,25 @@
 
 ## 2. `add` 하나가 저장되기까지
 
-| 순서 | 위치                                 | 하는 일                                       |
-| ---- | ------------------------------------ | --------------------------------------------- |
-| 1    | `__main__.py` → `parser.main`        | 명령행을 해석해 `add`를 고름                  |
-| 2    | `parser.run`                         | 로그를 준비하고 `App`(저장소와 서비스)을 만듦 |
-| 3    | `commands.add`                       | `ask`로 값을 하나씩 받고, 틀리면 다시 물음    |
-| 4    | `TransactionService.add`             | 등록된 카테고리인지 확인                      |
-| 5    | `TransactionRepository.add_many`     | 번호를 발급해 `Transaction`을 만듦            |
-| 6    | `TransactionRepository.rewrite`      | 기존 거래와 새 거래를 최신순으로 합침         |
-| 7    | `jsonl.write_jsonl` → `atomic_write` | 임시 파일에 쓰고 원본과 교체                  |
+| 순서 | 위치                             | 하는 일                                       |
+| ---- | -------------------------------- | --------------------------------------------- |
+| 1    | `__main__.py` → `parser.main`    | 명령행을 해석해 `add`를 고름                  |
+| 2    | `parser.run`                     | 로그를 준비하고 `App`(저장소와 서비스)을 만듦 |
+| 3    | `commands.add`                   | `ask`로 값을 하나씩 받고, 틀리면 다시 물음    |
+| 4    | `TransactionService.add`         | 등록된 카테고리인지 확인                      |
+| 5    | `TransactionRepository.add_many` | 번호를 발급해 `Transaction`을 만듦            |
+| 6    | `TransactionRepository._save`    | 기존 거래 뒤에 새 거래를 붙여 다시 씀         |
+| 7    | `jsonl.write_jsonl`              | 임시 파일에 쓰고 원본과 교체                  |
 
 계층은 `cli → commands → services → repositories → jsonl` 한 방향입니다. 아래 계층은 위를 모릅니다.
 
-폴더도 계층을 따릅니다. `cli/`(`parser`, `commands`, `formatters`), `services/`(`ledger`, `csv_service`, `backup`), `storage/`(`repositories`, `jsonl`), 그리고 여러 계층이 함께 쓰는 `domain/`(`models`, `validators`)입니다. 예외 클래스(`errors.py`)와 데코레이터(`decorators.py`)는 `budget_app` 바로 아래에 있습니다. 스프링에 빗대면 `cli`는 controller, `services`는 service, `storage`는 repository, `domain`은 domain에 해당합니다.
+폴더도 계층을 따릅니다. `cli/`(`parser`, `commands`, `formatters`), `services/`(`ledger`, `csv_service`), `storage/`(`repositories`, `jsonl`), 그리고 여러 계층이 함께 쓰는 `domain/`(`models`, `validators`)입니다. 예외 클래스(`errors.py`)와 데코레이터(`decorators.py`)는 `budget_app` 바로 아래에 있습니다. 스프링에 빗대면 `cli`는 controller, `services`는 service, `storage`는 repository, `domain`은 domain에 해당합니다.
 
 | 계층           | 아는 것                                | 모르는 것            |
 | -------------- | -------------------------------------- | -------------------- |
 | `commands`     | 입력, 출력, 종료 코드                  | 파일 구조            |
 | `services`     | "사용 중 카테고리는 못 지움" 같은 규칙 | `input()`, `print()` |
-| `repositories` | 파일 이름, 정렬 순서, id               | 업무 규칙            |
+| `repositories` | 파일 이름, id                          | 업무 규칙            |
 | `jsonl`        | 한 줄에 JSON 하나                      | 거래가 무엇인지      |
 
 `csv_service.py`는 서비스 계층이지만 CSV 파일은 직접 읽고 씁니다. CSV는 저장소가 아니라 외부와 주고받는 형식이기 때문입니다.
@@ -47,10 +47,16 @@ def numbers():
 [`read_jsonl`](../budget_app/storage/jsonl.py)은 파일을 한 줄 읽고 `yield`합니다. 그래서 파일이 아무리 커도 메모리에는 지금 처리하는 한 줄만 있습니다. 반대로 `file.readlines()`는 모든 줄을 메모리에 올립니다.
 
 ```
-read_jsonl → iter_newest_first → TransactionService.search → 화면 출력
+read_jsonl → TransactionRepository.iter_all → 조건 검사, 합산
 ```
 
-네 단계가 연결되어 거래 하나가 화면까지 간 뒤에 다음 줄을 읽습니다. `list --limit 20`은 `itertools.islice`로 20개만 요청하므로 20줄만 읽습니다.
+거래가 한 건씩 흘러갑니다. 받는 쪽이 무엇을 들고 있느냐에 따라 메모리 사용량이 정해집니다.
+
+| 명령      | 메모리에 남는 것                    |
+| --------- | ----------------------------------- |
+| `list`    | `nlargest`가 고른 `--limit`건       |
+| `summary` | 합계와 카테고리별 합계              |
+| `search`  | 조건에 맞는 거래 전부 (정렬에 필요) |
 
 카테고리와 예산 파일은 작아서 전체를 읽습니다.
 
@@ -75,21 +81,23 @@ def logged(func):
 
 데코레이터가 없으면 명령마다 `try`와 시간 측정을 반복해야 합니다. `functools.wraps`는 원래 함수 이름을 유지해 로그에 `add`가 찍히게 합니다.
 
-## 5. 원자적 저장
+## 5. 안전하게 저장하기
 
-원본을 직접 열어 덮어쓰면 도중에 실패할 때 반쯤 쓴 파일이 남습니다. [`atomic_write`](../budget_app/storage/jsonl.py)는 다음 순서로 씁니다.
+원본을 직접 열어 덮어쓰면 도중에 실패할 때 반쯤 쓴 파일이 남습니다. [`write_jsonl`](../budget_app/storage/jsonl.py)은 다음 순서로 씁니다.
 
-1. 같은 폴더에 임시 파일을 만들어 씁니다.
-2. `flush`, `fsync`로 디스크에 내립니다.
-3. `os.replace`로 원본과 한 번에 바꿉니다.
+1. 같은 폴더의 임시 파일(`.tmp`)에 모두 씁니다.
+2. `temp.replace(path)`로 원본과 한 번에 바꿉니다.
 
-3번 전에 실패하면 원본이 그대로입니다.
+2번 전에 실패하면 원본이 그대로입니다. 임시 파일은 남을 수 있고, 다음 저장 때 덮어씁니다.
 
-`@contextmanager`는 함수를 `with`에서 쓸 수 있게 합니다. `yield` 앞은 `with`에 들어갈 때, 뒤는 블록이 끝날 때 실행됩니다. 블록에서 예외가 나면 `yield` 뒤를 건너뛰고 `finally`에서 임시 파일만 지웁니다.
+## 6. 최신순 만들기
 
-## 6. 정렬 위치에 끼워 넣기
+거래 파일은 **입력한 순서**로 저장하고, 조회할 때 `(날짜, id 번호)` 순으로 정렬합니다. 이 값이 `Transaction.sort_key`입니다.
 
-add, update, delete, import는 모두 [`rewrite`](../budget_app/storage/repositories.py) 하나를 씁니다. "뺄 id"를 거르고, "넣을 거래"를 `heapq.merge`로 합칩니다. `merge`는 이미 정렬된 두 줄을 앞에서부터 비교하며 큰 쪽을 먼저 내보냅니다(`reverse=True`). 전체를 다시 정렬하지 않아 메모리에 모을 필요가 없습니다.
+- `list`: [`heapq.nlargest(limit, 거래들)`](../budget_app/services/ledger.py)는 한 건씩 받으면서 가장 큰 `limit`건만 남깁니다.
+- `search`: 조건에 맞는 것만 거른 뒤 `sorted(..., reverse=True)`로 정렬합니다.
+
+add, update, delete, import는 [저장소](../budget_app/storage/repositories.py)의 `_save` 하나로 파일을 다시 씁니다. `itertools.chain`은 기존 거래 뒤에 새 거래를 이어 붙입니다.
 
 ## 7. 타입 힌트
 
@@ -120,9 +128,9 @@ add, update, delete, import는 모두 [`rewrite`](../budget_app/storage/reposito
 
 **왜 JSONL인가?** 한 줄이 객체 하나라 한 줄씩 읽을 수 있고, 태그 목록을 그대로 저장합니다.
 
-**add할 때마다 전체를 다시 쓰면 느리지 않나?** 10만 건에서 약 1초입니다. 대신 조회할 때 정렬이 필요 없습니다.
+**add할 때마다 전체를 다시 쓰면 느리지 않나?** 거래가 많을수록 느려집니다. 파일 끝에 덧붙이면 빠르지만, 도중에 실패할 때 반쯤 쓴 줄이 남을 수 있어 임시 파일에 전체를 쓴 뒤 교체합니다.
 
-**파일이 최신순이 아니게 되면?** 읽다가 순서가 어긋난 줄을 만나면 오류를 내고 중단합니다.
+**파일을 정렬해 두지 않으면 조회가 느리지 않나?** `list`와 `search`는 파일을 끝까지 읽으므로 거래가 많을수록 느려집니다. 저장할 때 정렬해 두는 방식보다 코드가 단순해서 골랐습니다.
 
 **삭제한 id는 다시 쓰이나?** 아닙니다. 다음 번호를 `meta.json`에 저장합니다.
 

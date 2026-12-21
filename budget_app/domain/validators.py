@@ -35,7 +35,7 @@ def parse_date(value: str) -> str:
 
 def parse_month(value: str) -> str:
     text = value.strip()
-    if _MONTH.fullmatch(text) and not text.startswith("0000"):
+    if _MONTH.fullmatch(text):
         return text
     raise ValidationError("월 형식이 올바르지 않습니다 (YYYY-MM).", "예: 2024-01")
 

@@ -1,8 +1,9 @@
 """저장 파일별 저장소. 파일 구조는 알지만 업무 규칙은 모른다."""
 
-import heapq
+import itertools
 import json
-from collections.abc import Callable, Collection, Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import asdict
 from pathlib import Path
 from typing import TypeVar
 
@@ -16,27 +17,17 @@ DEFAULT_CATEGORIES: tuple[str, ...] = ("food", "transport", "rent", "salary", "e
 T = TypeVar("T")
 
 
-def _convert(path: Path, record: jsonl.Record, factory: Callable[..., T]) -> T:
-    try:
-        return factory(record)
-    except ValueError:
-        content = json.dumps(record, ensure_ascii=False)
-        raise jsonl.corrupt(path, content, "필드 오류") from None
-
-
-def _category_name(record: jsonl.Record) -> str:
-    try:
-        return validators.parse_name(record["name"])
-    except (KeyError, AttributeError, ValidationError) as error:
-        raise ValueError(str(error)) from error
+def _load(path: Path, factory: Callable[[jsonl.Record], T]) -> Iterator[T]:
+    """한 줄씩 읽어 객체로 바꾼다. 값이 잘못된 줄은 손상으로 알린다."""
+    for record in jsonl.read_jsonl(path):
+        try:
+            yield factory(record)
+        except (KeyError, TypeError, AttributeError, ValidationError):
+            content = json.dumps(record, ensure_ascii=False)
+            raise jsonl.corrupt(path, content, "필드 오류") from None
 
 
 class TransactionRepository:
-    """transactions.jsonl은 항상 최신순((date, id 번호) 내림차순)이다.
-
-    그래서 앞에서부터 읽기만 하면 최신 거래가 먼저 나온다.
-    """
-
     def __init__(self, data_dir: Path) -> None:
         self.path = data_dir / "transactions.jsonl"
         self.meta_path = data_dir / "meta.json"
@@ -45,20 +36,12 @@ class TransactionRepository:
         if not self.path.exists():
             jsonl.write_jsonl(self.path, [])
 
-    def iter_newest_first(self) -> Iterator[Transaction]:
-        """파일을 한 줄씩 읽으며 Transaction을 넘긴다. 순서가 어긋나면 오류."""
-        previous: tuple[str, int] | None = None
-        for record in jsonl.read_jsonl(self.path):
-            transaction = _convert(self.path, record, Transaction.from_record)
-            key = transaction.sort_key
-            if previous is not None and key >= previous:
-                content = json.dumps(record, ensure_ascii=False)
-                raise jsonl.corrupt(self.path, content, "정렬 순서 또는 id 중복")
-            previous = key
-            yield transaction
+    def iter_all(self) -> Iterator[Transaction]:
+        """저장된 순서대로 한 건씩 넘긴다."""
+        return _load(self.path, Transaction.from_record)
 
     def find(self, transaction_id: str) -> Transaction | None:
-        for transaction in self.iter_newest_first():
+        for transaction in self.iter_all():
             if transaction.id == transaction_id:
                 return transaction
         return None
@@ -69,44 +52,35 @@ class TransactionRepository:
             return []
         first = self._reserve_numbers(len(items))
         added = [
-            Transaction.from_new(validators.format_id(first + offset), item)
-            for offset, item in enumerate(items)
+            Transaction(id=validators.format_id(number), **asdict(item))
+            for number, item in enumerate(items, first)
         ]
-        self.rewrite(inserts=added)
+        # chain: 기존 거래 뒤에 새 거래를 이어 붙인다.
+        self._save(itertools.chain(self.iter_all(), added))
         return added
 
-    def rewrite(
-        self,
-        drop_ids: Collection[str] = (),
-        inserts: Iterable[Transaction] = (),
-    ) -> None:
-        """기존 거래에서 drop_ids를 빼고 inserts를 정렬 위치에 끼워 다시 쓴다."""
-        # 괄호로 만든 제너레이터라 파일을 한 줄씩 읽으며 거른다.
-        kept = (tx for tx in self.iter_newest_first() if tx.id not in drop_ids)
-        # merge는 정렬된 두 흐름을 앞에서부터 하나씩 비교해 합친다.
-        merged = heapq.merge(
-            kept,
-            sorted(inserts, key=lambda tx: tx.sort_key, reverse=True),
-            key=lambda tx: tx.sort_key,
-            reverse=True,  # 두 흐름 모두 큰 값이 먼저다.
-        )
-        jsonl.write_jsonl(self.path, (tx.to_record() for tx in merged))
+    def update(self, updated: Transaction) -> None:
+        self._save(updated if tx.id == updated.id else tx for tx in self.iter_all())
+
+    def delete(self, transaction_id: str) -> None:
+        self._save(tx for tx in self.iter_all() if tx.id != transaction_id)
+
+    def _save(self, transactions: Iterable[Transaction]) -> None:
+        jsonl.write_jsonl(self.path, (asdict(tx) for tx in transactions))
 
     def _reserve_numbers(self, count: int) -> int:
-        """번호를 거래보다 먼저 저장한다. 중간에 죽으면 번호가 빌 뿐 겹치지 않는다."""
-        first = self._next_number()
+        """다음 번호를 meta.json에 저장해 삭제한 id를 다시 쓰지 않는다."""
+        records = list(jsonl.read_jsonl(self.meta_path))
+        if records:
+            first = records[0].get("next_id")
+        else:
+            numbers = (tx.sort_key[1] for tx in self.iter_all())
+            first = max(numbers, default=0) + 1
+        if type(first) is not int:
+            raise jsonl.corrupt(self.meta_path, json.dumps(records[0]), "next_id")
+        # 거래보다 먼저 저장한다. 중간에 죽으면 번호가 빌 뿐 겹치지 않는다.
         jsonl.write_jsonl(self.meta_path, [{"next_id": first + count}])
         return first
-
-    def _next_number(self) -> int:
-        records = list(jsonl.read_jsonl(self.meta_path))
-        if not records:
-            numbers = (tx.sort_key[1] for tx in self.iter_newest_first())
-            return max(numbers, default=0) + 1
-        number = records[0].get("next_id")
-        if type(number) is not int or number < 1:
-            raise jsonl.corrupt(self.meta_path, json.dumps(records[0]), "next_id")
-        return number
 
 
 class CategoryStore:
@@ -121,10 +95,9 @@ class CategoryStore:
         return True
 
     def names(self) -> list[str]:
-        return [
-            _convert(self.path, record, _category_name)
-            for record in jsonl.read_jsonl(self.path)
-        ]
+        return list(
+            _load(self.path, lambda record: validators.parse_name(record["name"]))
+        )
 
     def add(self, name: str) -> None:
         self._save([*self.names(), name])
@@ -145,18 +118,14 @@ class BudgetStore:
             jsonl.write_jsonl(self.path, [])
 
     def get(self, month: str) -> Budget | None:
-        return self._load().get(month)
+        return self._by_month().get(month)
 
     def save(self, budget: Budget) -> None:
-        budgets = self._load()
+        budgets = self._by_month()
         budgets[budget.month] = budget
         jsonl.write_jsonl(
-            self.path, (budgets[month].to_record() for month in sorted(budgets))
+            self.path, (asdict(budgets[month]) for month in sorted(budgets))
         )
 
-    def _load(self) -> dict[str, Budget]:
-        budgets = (
-            _convert(self.path, record, Budget.from_record)
-            for record in jsonl.read_jsonl(self.path)
-        )
-        return {budget.month: budget for budget in budgets}
+    def _by_month(self) -> dict[str, Budget]:
+        return {budget.month: budget for budget in _load(self.path, Budget.from_record)}

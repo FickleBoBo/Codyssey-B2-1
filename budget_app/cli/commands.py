@@ -2,8 +2,7 @@
 
 import argparse
 import sys
-from collections.abc import Callable, Iterable
-from datetime import datetime
+from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
 
@@ -16,7 +15,6 @@ from ..domain.models import (
     TransactionChanges,
 )
 from ..errors import ValidationError
-from ..services.backup import create_backup
 from ..services.csv_service import CsvService
 from ..services.ledger import BudgetService, CategoryService, TransactionService
 from ..storage.repositories import BudgetStore, CategoryStore, TransactionRepository
@@ -29,7 +27,6 @@ class App:
     """데이터 폴더 하나에 대한 저장소와 서비스 묶음."""
 
     def __init__(self, data_dir: Path) -> None:
-        self.data_dir = data_dir
         transaction_repository = TransactionRepository(data_dir)
         category_store = CategoryStore(data_dir)
         budget_store = BudgetStore(data_dir)
@@ -54,8 +51,6 @@ def ask(label: str, parse: Callable[[str], T]) -> T:
     while True:
         try:
             return parse(input(f"{label}: "))
-        except UnicodeDecodeError:
-            print_error("읽을 수 없는 문자가 있습니다.", "UTF-8로 입력해 주세요.")
         except ValidationError as error:
             print_error(error.message, error.hint)
 
@@ -83,20 +78,17 @@ def _optional(value: str | None, parse: Callable[[str], T]) -> T | None:
     return None if value is None else parse(value)
 
 
-def _print_transactions(app: App, rows: Iterable[Transaction], empty: str) -> None:
-    width = formatters.category_width(app.categories.names())
-    found = False
+def _print_transactions(rows: list[Transaction], empty: str) -> None:
     for tx in rows:
-        print(formatters.format_transaction(tx, width))
-        found = True
-    if not found:
+        print(formatters.format_transaction(tx))
+    if not rows:
         print(empty)
 
 
 @logged
 def list_transactions(app: App, args: argparse.Namespace) -> int:
     limit = validators.parse_count(args.limit)
-    _print_transactions(app, app.transactions.list_recent(limit), "거래가 없습니다.")
+    _print_transactions(app.transactions.list_recent(limit), "거래가 없습니다.")
     return EXIT_OK
 
 
@@ -113,7 +105,7 @@ def search(app: App, args: argparse.Namespace) -> int:
     validators.check_range(criteria.date_from, criteria.date_to)
     if criteria.category is not None:
         app.categories.require(criteria.category)
-    _print_transactions(app, app.transactions.search(criteria), "검색 결과가 없습니다.")
+    _print_transactions(app.transactions.search(criteria), "검색 결과가 없습니다.")
     return EXIT_OK
 
 
@@ -230,11 +222,4 @@ def import_transactions(app: App, args: argparse.Namespace) -> int:
     for number, reason in result.skipped:
         print(f"[건너뜀] {number}행: {formatters.clean(reason)}", file=sys.stderr)
     print(f"[완료] imported={result.imported}, skipped={len(result.skipped)}")
-    return EXIT_OK
-
-
-@logged
-def backup(app: App, args: argparse.Namespace) -> int:
-    path = create_backup(app.data_dir, datetime.now())
-    print(f"[백업 완료] {path}")
     return EXIT_OK

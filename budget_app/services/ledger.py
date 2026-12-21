@@ -1,8 +1,7 @@
 """업무 규칙. input()과 print()를 쓰지 않는다."""
 
-import itertools
+import heapq
 from collections import Counter
-from collections.abc import Iterator
 
 from ..domain.models import (
     Budget,
@@ -48,9 +47,7 @@ class CategoryService:
             raise NotFoundError(
                 f"없는 카테고리입니다: {name}", "category list로 확인해 주세요."
             )
-        used = sum(
-            1 for tx in self._transactions.iter_newest_first() if tx.category == name
-        )
+        used = sum(1 for tx in self._transactions.iter_all() if tx.category == name)
         if used:
             raise ConflictError(
                 f"사용 중인 카테고리는 삭제할 수 없습니다: {name} ({used}건)",
@@ -77,26 +74,28 @@ class TransactionService:
         (added,) = self._transactions.add_many([new])
         return added
 
-    def list_recent(self, limit: int) -> Iterator[Transaction]:
-        return itertools.islice(self._transactions.iter_newest_first(), limit)
+    def list_recent(self, limit: int) -> list[Transaction]:
+        # nlargest는 한 건씩 받으면서 가장 최신인 limit건만 들고 있는다.
+        return heapq.nlargest(
+            limit, self._transactions.iter_all(), key=lambda tx: tx.sort_key
+        )
 
-    def search(self, criteria: SearchFilter) -> Iterator[Transaction]:
-        """조건에 맞는 거래를 최신순으로 하나씩 넘긴다."""
-        for tx in self._transactions.iter_newest_first():
-            if criteria.matches(tx):
-                yield tx
+    def search(self, criteria: SearchFilter) -> list[Transaction]:
+        """조건에 맞는 거래만 모아 최신순으로 정렬한다."""
+        matched = (tx for tx in self._transactions.iter_all() if criteria.matches(tx))
+        return sorted(matched, key=lambda tx: tx.sort_key, reverse=True)
 
     def update(self, transaction_id: str, changes: TransactionChanges) -> Transaction:
         current = self._require(transaction_id)
         if changes.category is not None:
             self._categories.require(changes.category)
         updated = changes.apply(current)
-        self._transactions.rewrite(drop_ids={transaction_id}, inserts=[updated])
+        self._transactions.update(updated)
         return updated
 
     def delete(self, transaction_id: str) -> None:
         self._require(transaction_id)
-        self._transactions.rewrite(drop_ids={transaction_id})
+        self._transactions.delete(transaction_id)
 
     def _require(self, transaction_id: str) -> Transaction:
         found = self._transactions.find(transaction_id)
@@ -124,7 +123,7 @@ class BudgetService:
     def summarize(self, month: str, top: int) -> MonthlySummary:
         count = income = expense = 0
         by_category: Counter[str] = Counter()
-        for tx in self._transactions.iter_newest_first():
+        for tx in self._transactions.iter_all():
             if tx.date[:7] != month:
                 continue
             count += 1

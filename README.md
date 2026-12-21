@@ -10,10 +10,9 @@
 - **월별 집계**: `summary`(수입, 지출, 잔액, 지출 TOP N), `budget`(예산 저장, 조회, 사용률과 초과 경고)
 - **카테고리**: `category add/list/remove` (사용 중인 카테고리는 삭제 차단)
 - **CSV**: `import`, `export`
-- **저장**: JSONL 파일 3종, 제너레이터 스트리밍, 임시 파일과 교체를 이용한 원자적 저장
-- **보너스**: `backup`(타임스탬프 zip), 한글 폭을 고려한 표 정렬, 원자적 저장
+- **저장**: JSONL 파일 3종, 제너레이터 스트리밍, 임시 파일에 쓴 뒤 교체하는 안전한 저장
 
-보너스 중 반복 내역 자동 생성은 구현하지 않았습니다.
+보너스 과제는 범위에서 제외했습니다.
 
 ---
 
@@ -48,10 +47,9 @@ uv venv --python 3.10      # 또는 python3.10 -m venv .venv
 source .venv/bin/activate
 ```
 
-테스트와 포매팅 확인:
+포매팅 확인:
 
 ```bash
-python -m unittest
 uvx ruff format --check . && uvx ruff check .   # uv 필요
 ```
 
@@ -66,28 +64,39 @@ uvx ruff format --check . && uvx ruff check .   # uv 필요
 │   ├── cli/
 │   │   ├── parser.py        # 명령과 옵션 정의
 │   │   ├── commands.py      # 명령별 입력, 검증, 출력
-│   │   └── formatters.py    # 표 정렬
+│   │   └── formatters.py    # 출력 형식
 │   ├── services/
 │   │   ├── ledger.py        # 거래, 카테고리, 예산의 업무 규칙
-│   │   ├── csv_service.py   # CSV import/export
-│   │   └── backup.py        # [보너스] 백업
+│   │   └── csv_service.py   # CSV import/export
 │   ├── storage/
 │   │   ├── repositories.py  # 저장 파일별 저장소
-│   │   └── jsonl.py         # JSONL 한 줄씩 읽기와 원자적 쓰기
+│   │   └── jsonl.py         # JSONL 한 줄씩 읽기와 안전한 쓰기
 │   ├── domain/
 │   │   ├── models.py        # dataclass
 │   │   └── validators.py    # 입력 검증
 │   ├── decorators.py        # 예외 처리, 실행 로그
 │   └── errors.py            # 예외 클래스
-├── tests/               # unittest
 ├── docs/
-│   ├── DESIGN.md        # 설계 결정
 │   ├── EXPLAIN.md       # 코드 설명
 │   └── DEMO.md          # 시연 순서
 └── README.md
 ```
 
-호출 방향은 `cli → commands → services → repositories → jsonl`입니다. 설계 결정은 [docs/DESIGN.md](docs/DESIGN.md), 코드 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md)에 있습니다.
+호출 방향은 `cli → commands → services → repositories → jsonl`입니다. 코드 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md), 시연 순서는 [docs/DEMO.md](docs/DEMO.md)에 있습니다.
+
+---
+
+## 설계 결정
+
+| 항목      | 결정                             | 이유                                         |
+| --------- | -------------------------------- | -------------------------------------------- |
+| 저장 포맷 | JSONL (CSV는 import/export 전용) | 한 줄씩 읽을 수 있고 태그 목록을 그대로 저장 |
+| 저장 순서 | 입력한 순서, 조회할 때 정렬      | 저장이 단순함                                |
+| `list`    | `heapq.nlargest`                 | 한 건씩 읽으면서 요청한 건수만 메모리에 둠   |
+| `search`  | 걸러 낸 결과를 `sorted`          | 단순함. 결과가 많으면 그만큼 메모리를 씀     |
+| 거래 id   | 다음 번호를 `meta.json`에 저장   | 삭제한 id를 다시 쓰지 않음                   |
+| 손상된 줄 | 건너뛰지 않고 중단               | 건너뛰면 다음 저장 때 사라짐                 |
+| 동시 실행 | 지원하지 않음                    | 과제 범위 밖                                 |
 
 ---
 
@@ -112,7 +121,6 @@ uvx ruff format --check . && uvx ruff check .   # uv 필요
 | `export --out export.csv --month 2024-01`                   | 월 단위 내보내기                                     |
 | `export --out export.csv --from 2024-01-01 --to 2024-03-31` | 기간 내보내기                                        |
 | `import --from export.csv`                                  | CSV 일괄 등록                                        |
-| `backup`                                                    | 데이터 파일을 zip으로 백업                           |
 
 ### 동작 규칙
 
@@ -153,8 +161,8 @@ $ python -m budget_app add
 
 ```
 $ python -m budget_app list
-TX-000001 | 2024-01-15 | expense | food      |      15000 | 점심 #meal
-TX-000002 | 2024-01-10 | income  | salary    |    3000000 |
+TX-000001 | 2024-01-15 | expense | food | 15000 | 점심 #meal
+TX-000002 | 2024-01-10 | income | salary | 3000000 |
 ```
 
 ### 월별 요약
@@ -186,19 +194,17 @@ $ python -m budget_app delete --id TX-000009
 
 ## 데이터 파일
 
-기본 폴더는 현재 위치의 `./data`이며 `--data-dir <폴더>`로 바꿉니다. 이 옵션은 명령 앞뒤 어디에 두어도 됩니다. 폴더와 파일은 처음 실행할 때 자동으로 만듭니다. 모두 UTF-8이고, JSONL은 한 줄에 JSON 객체 하나입니다.
+기본 폴더는 현재 위치의 `./data`이며 `--data-dir <폴더>`로 바꿉니다. 이 옵션은 명령 앞뒤 어디에 두어도 됩니다. 폴더와 저장 파일은 처음 실행할 때 자동으로 만들고, `meta.json`은 첫 거래를 저장할 때 만듭니다. 모두 UTF-8이고, JSONL은 한 줄에 JSON 객체 하나입니다.
 
 | 파일                 | 내용                  | 한 줄의 형태                                                                                                             |
 | -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
-| `transactions.jsonl` | 거래 (최신순 저장)    | `{"id":"TX-000001","type":"expense","date":"2024-01-15","amount":15000,"category":"food","memo":"점심","tags":["meal"]}` |
+| `transactions.jsonl` | 거래 (입력한 순서)    | `{"id":"TX-000001","type":"expense","date":"2024-01-15","amount":15000,"category":"food","memo":"점심","tags":["meal"]}` |
 | `categories.jsonl`   | 카테고리              | `{"name":"food"}`                                                                                                        |
 | `budgets.jsonl`      | 월 예산               | `{"month":"2024-01","amount":500000}`                                                                                    |
 | `meta.json`          | 다음 거래 번호        | `{"next_id":2}`                                                                                                          |
 | `app.log`            | 명령, 결과, 실행 시간 | 메모 내용은 기록하지 않음                                                                                                |
-| `backups/`           | `backup` 명령의 결과  | `backup-YYYYMMDD-HHMMSS.zip`                                                                                             |
 
-- 복구하려면 백업 zip을 데이터 폴더에 풀어 덮어씁니다.
-- 저장 파일은 프로그램으로만 수정하는 것을 전제로 합니다. 형식이 깨지거나 순서가 어긋난 줄을 읽으면 그 줄을 알려 주고 중단하지만, 손으로 고치다 생긴 id 중복까지 모두 잡아내지는 못합니다.
+- 저장 파일은 프로그램으로만 수정하는 것을 전제로 합니다. 형식이 깨진 줄을 읽으면 그 줄을 알려 주고 중단하지만, 손으로 고치다 생긴 id 중복은 검사하지 않습니다.
 
 ---
 
@@ -244,6 +250,6 @@ date,type,category,amount,memo,tags
 ## 주의 사항
 
 - 여러 프로세스가 동시에 쓰는 상황은 지원하지 않습니다.
-- add, update, delete, import는 거래 파일 전체를 다시 씁니다(10만 건에서 약 1초).
+- add, update, delete, import는 거래 파일 전체를 다시 쓰고, list와 search는 파일을 끝까지 읽습니다. 거래가 많아질수록 그만큼 오래 걸립니다.
 - import는 CSV의 유효한 행을 메모리에 모은 뒤 한 번에 저장합니다.
 - 저장 중 프로세스가 강제 종료되면 데이터 폴더에 `.tmp` 파일이 남을 수 있습니다. 원본에는 영향이 없으며 지워도 됩니다.
