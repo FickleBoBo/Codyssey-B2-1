@@ -21,7 +21,7 @@
 | 6    | `TransactionRepository._save`    | 기존 거래 뒤에 새 거래를 붙여 다시 씀         |
 | 7    | `jsonl.write_jsonl`              | 임시 파일에 쓰고 원본과 교체                  |
 
-계층은 `cli → commands → services → repositories → jsonl` 한 방향입니다. 아래 계층은 위를 모릅니다.
+계층은 `parser → commands → services → repositories → jsonl` 한 방향입니다. 아래 계층은 위를 모릅니다.
 
 폴더도 계층을 따릅니다. `cli/`(`parser`, `commands`, `formatters`), `services/`(`ledger`, `csv_service`), `storage/`(`repositories`, `jsonl`), 그리고 여러 계층이 함께 쓰는 `domain/`(`models`, `validators`)입니다. 예외 클래스(`errors.py`)와 데코레이터(`decorators.py`)는 `budget_app` 바로 아래에 있습니다. 스프링에 빗대면 `cli`는 controller, `services`는 service, `storage`는 repository, `domain`은 domain에 해당합니다.
 
@@ -134,7 +134,7 @@ add, update, delete, import는 [저장소](../budget_app/storage/repositories.py
 
 **삭제한 id는 다시 쓰이나?** 아닙니다. 다음 번호를 `meta.json`에 저장합니다.
 
-**서비스는 왜 `print`를 안 하나?** 규칙과 화면을 나누면 화면 문구를 바꿔도 규칙은 그대로이고, 따로 시험할 수 있습니다.
+**서비스는 왜 `print`를 안 하나?** 규칙과 화면을 나누면 화면 문구를 바꿔도 규칙은 그대로이고, 다른 화면에서도 같은 규칙을 쓸 수 있습니다.
 
 **사용 중인 카테고리를 지우면?** 거래 파일을 한 줄씩 읽어 사용 건수를 세고, 1건 이상이면 막습니다.
 

@@ -82,7 +82,7 @@ uvx ruff format --check . && uvx ruff check .   # uv 필요
 └── README.md
 ```
 
-호출 방향은 `cli → commands → services → repositories → jsonl`입니다. 코드 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md), 시연 순서는 [docs/DEMO.md](docs/DEMO.md)에 있습니다.
+호출 방향은 `parser → commands → services → repositories → jsonl`입니다. 코드 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md), 시연 순서는 [docs/DEMO.md](docs/DEMO.md)에 있습니다.
 
 ---
 
