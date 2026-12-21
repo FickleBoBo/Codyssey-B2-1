@@ -2,9 +2,9 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from budget_app.domain.models import Budget, NewTransaction
 from budget_app.errors import CorruptDataError
-from budget_app.models import Budget, NewTransaction
-from budget_app.repositories import (
+from budget_app.storage.repositories import (
     DEFAULT_CATEGORIES,
     BudgetStore,
     CategoryStore,

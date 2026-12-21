@@ -2,33 +2,35 @@
 
 ## 1. 읽는 순서
 
-1. [`models.py`](../budget_app/models.py): 거래가 어떤 모양인지
-2. [`commands.py`](../budget_app/commands.py)의 `add`, `list_transactions`
-3. [`services.py`](../budget_app/services.py)의 `TransactionService`
-4. [`repositories.py`](../budget_app/repositories.py)의 `TransactionRepository`
-5. [`storage.py`](../budget_app/storage.py)
+1. [`models.py`](../budget_app/domain/models.py): 거래가 어떤 모양인지
+2. [`commands.py`](../budget_app/cli/commands.py)의 `add`, `list_transactions`
+3. [`ledger.py`](../budget_app/services/ledger.py)의 `TransactionService`
+4. [`repositories.py`](../budget_app/storage/repositories.py)의 `TransactionRepository`
+5. [`jsonl.py`](../budget_app/storage/jsonl.py)
 6. [`decorators.py`](../budget_app/decorators.py)
 
 ## 2. `add` 하나가 저장되기까지
 
-| 순서 | 위치                                   | 하는 일                                       |
-| ---- | -------------------------------------- | --------------------------------------------- |
-| 1    | `__main__.py` → `cli.main`             | 명령행을 해석해 `add`를 고름                  |
-| 2    | `cli.run`                              | 로그를 준비하고 `App`(저장소와 서비스)을 만듦 |
-| 3    | `commands.add`                         | `ask`로 값을 하나씩 받고, 틀리면 다시 물음    |
-| 4    | `TransactionService.add`               | 등록된 카테고리인지 확인                      |
-| 5    | `TransactionRepository.add_many`       | 번호를 발급해 `Transaction`을 만듦            |
-| 6    | `TransactionRepository.rewrite`        | 기존 거래와 새 거래를 최신순으로 합침         |
-| 7    | `storage.write_jsonl` → `atomic_write` | 임시 파일에 쓰고 원본과 교체                  |
+| 순서 | 위치                                 | 하는 일                                       |
+| ---- | ------------------------------------ | --------------------------------------------- |
+| 1    | `__main__.py` → `parser.main`        | 명령행을 해석해 `add`를 고름                  |
+| 2    | `parser.run`                         | 로그를 준비하고 `App`(저장소와 서비스)을 만듦 |
+| 3    | `commands.add`                       | `ask`로 값을 하나씩 받고, 틀리면 다시 물음    |
+| 4    | `TransactionService.add`             | 등록된 카테고리인지 확인                      |
+| 5    | `TransactionRepository.add_many`     | 번호를 발급해 `Transaction`을 만듦            |
+| 6    | `TransactionRepository.rewrite`      | 기존 거래와 새 거래를 최신순으로 합침         |
+| 7    | `jsonl.write_jsonl` → `atomic_write` | 임시 파일에 쓰고 원본과 교체                  |
 
-계층은 `cli → commands → services → repositories → storage` 한 방향입니다. 아래 계층은 위를 모릅니다.
+계층은 `cli → commands → services → repositories → jsonl` 한 방향입니다. 아래 계층은 위를 모릅니다.
+
+폴더도 계층을 따릅니다. `cli/`(`parser`, `commands`, `formatters`), `services/`(`ledger`, `csv_service`, `backup`), `storage/`(`repositories`, `jsonl`), 그리고 여러 계층이 함께 쓰는 `domain/`(`models`, `validators`)입니다. 예외 클래스(`errors.py`)와 데코레이터(`decorators.py`)는 `budget_app` 바로 아래에 있습니다. 스프링에 빗대면 `cli`는 controller, `services`는 service, `storage`는 repository, `domain`은 domain에 해당합니다.
 
 | 계층           | 아는 것                                | 모르는 것            |
 | -------------- | -------------------------------------- | -------------------- |
 | `commands`     | 입력, 출력, 종료 코드                  | 파일 구조            |
 | `services`     | "사용 중 카테고리는 못 지움" 같은 규칙 | `input()`, `print()` |
 | `repositories` | 파일 이름, 정렬 순서, id               | 업무 규칙            |
-| `storage`      | 한 줄에 JSON 하나                      | 거래가 무엇인지      |
+| `jsonl`        | 한 줄에 JSON 하나                      | 거래가 무엇인지      |
 
 `csv_service.py`는 서비스 계층이지만 CSV 파일은 직접 읽고 씁니다. CSV는 저장소가 아니라 외부와 주고받는 형식이기 때문입니다.
 
@@ -42,7 +44,7 @@ def numbers():
     yield 2  # 다음 요청에서 여기까지 실행
 ```
 
-[`read_jsonl`](../budget_app/storage.py)은 파일을 한 줄 읽고 `yield`합니다. 그래서 파일이 아무리 커도 메모리에는 지금 처리하는 한 줄만 있습니다. 반대로 `file.readlines()`는 모든 줄을 메모리에 올립니다.
+[`read_jsonl`](../budget_app/storage/jsonl.py)은 파일을 한 줄 읽고 `yield`합니다. 그래서 파일이 아무리 커도 메모리에는 지금 처리하는 한 줄만 있습니다. 반대로 `file.readlines()`는 모든 줄을 메모리에 올립니다.
 
 ```
 read_jsonl → iter_newest_first → TransactionService.search → 화면 출력
@@ -69,13 +71,13 @@ def logged(func):
 ```
 
 - `logged`: 명령 이름, 결과, 실행 시간을 `app.log`에 기록합니다. 각 명령에 붙습니다.
-- `handle_errors`: 예외를 `[오류]`, `[힌트]`와 종료 코드로 바꿉니다. `cli.run` 한 곳에 붙습니다.
+- `handle_errors`: 예외를 `[오류]`, `[힌트]`와 종료 코드로 바꿉니다. `parser.run` 한 곳에 붙습니다.
 
 데코레이터가 없으면 명령마다 `try`와 시간 측정을 반복해야 합니다. `functools.wraps`는 원래 함수 이름을 유지해 로그에 `add`가 찍히게 합니다.
 
 ## 5. 원자적 저장
 
-원본을 직접 열어 덮어쓰면 도중에 실패할 때 반쯤 쓴 파일이 남습니다. [`atomic_write`](../budget_app/storage.py)는 다음 순서로 씁니다.
+원본을 직접 열어 덮어쓰면 도중에 실패할 때 반쯤 쓴 파일이 남습니다. [`atomic_write`](../budget_app/storage/jsonl.py)는 다음 순서로 씁니다.
 
 1. 같은 폴더에 임시 파일을 만들어 씁니다.
 2. `flush`, `fsync`로 디스크에 내립니다.
@@ -87,7 +89,7 @@ def logged(func):
 
 ## 6. 정렬 위치에 끼워 넣기
 
-add, update, delete, import는 모두 [`rewrite`](../budget_app/repositories.py) 하나를 씁니다. "뺄 id"를 거르고, "넣을 거래"를 `heapq.merge`로 합칩니다. `merge`는 이미 정렬된 두 줄을 앞에서부터 비교하며 큰 쪽을 먼저 내보냅니다(`reverse=True`). 전체를 다시 정렬하지 않아 메모리에 모을 필요가 없습니다.
+add, update, delete, import는 모두 [`rewrite`](../budget_app/storage/repositories.py) 하나를 씁니다. "뺄 id"를 거르고, "넣을 거래"를 `heapq.merge`로 합칩니다. `merge`는 이미 정렬된 두 줄을 앞에서부터 비교하며 큰 쪽을 먼저 내보냅니다(`reverse=True`). 전체를 다시 정렬하지 않아 메모리에 모을 필요가 없습니다.
 
 ## 7. 타입 힌트
 
@@ -97,7 +99,7 @@ add, update, delete, import는 모두 [`rewrite`](../budget_app/repositories.py)
 - `NewTransaction`(id 없음)과 `Transaction`(id 있음)을 나눠, 저장 전과 후를 헷갈리지 않습니다.
 - 편집기가 자동 완성과 오류 표시를 해 줍니다.
 
-타입 힌트는 실행 중에 검사하지 않습니다. 그래서 입력값은 [`validators.py`](../budget_app/validators.py)가, 파일의 값은 `from_record`가 따로 검사합니다.
+타입 힌트는 실행 중에 검사하지 않습니다. 그래서 입력값은 [`validators.py`](../budget_app/domain/validators.py)가, 파일의 값은 `from_record`가 따로 검사합니다.
 
 `T`(`ask`에서 사용)는 "넘긴 함수가 돌려주는 타입이 곧 결과 타입"이라는 뜻입니다. `parse_amount`를 넘기면 `int`가 됩니다.
 
@@ -127,3 +129,5 @@ add, update, delete, import는 모두 [`rewrite`](../budget_app/repositories.py)
 **서비스는 왜 `print`를 안 하나?** 규칙과 화면을 나누면 화면 문구를 바꿔도 규칙은 그대로이고, 따로 시험할 수 있습니다.
 
 **사용 중인 카테고리를 지우면?** 거래 파일을 한 줄씩 읽어 사용 건수를 세고, 1건 이상이면 막습니다.
+
+**왜 폴더를 나눴나?** 폴더 이름만 보고 계층을 알 수 있게 하기 위해서입니다. 대신 `..`으로 시작하는 import가 늘었습니다.

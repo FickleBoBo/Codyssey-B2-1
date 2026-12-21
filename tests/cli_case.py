@@ -7,7 +7,7 @@ from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 from unittest import mock
 
-from budget_app.cli import main
+from budget_app.cli.parser import main
 
 
 class CliTestCase(unittest.TestCase):

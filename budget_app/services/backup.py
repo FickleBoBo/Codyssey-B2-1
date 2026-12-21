@@ -4,7 +4,7 @@ import zipfile
 from datetime import datetime
 from pathlib import Path
 
-from . import storage
+from ..storage import jsonl
 
 DATA_FILES: tuple[str, ...] = (
     "transactions.jsonl",
@@ -23,7 +23,7 @@ def create_backup(data_dir: Path, now: datetime) -> Path:
     while path.exists():
         path = folder / f"{stem}-{number}.zip"
         number += 1
-    with storage.atomic_write(path, "wb") as file:
+    with jsonl.atomic_write(path, "wb") as file:
         with zipfile.ZipFile(file, "w", zipfile.ZIP_DEFLATED) as archive:
             for name in DATA_FILES:
                 if (data_dir / name).exists():

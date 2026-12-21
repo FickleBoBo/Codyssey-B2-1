@@ -62,27 +62,32 @@ uvx ruff format --check . && uvx ruff check .   # uv 필요
 ```
 .
 ├── budget_app/
-│   ├── __main__.py      # 진입점 (python -m budget_app)
-│   ├── cli.py           # 명령과 옵션 정의
-│   ├── commands.py      # 명령별 입력, 검증, 출력
-│   ├── services.py      # 거래, 카테고리, 예산의 업무 규칙
-│   ├── csv_service.py   # CSV import/export
-│   ├── backup.py        # [보너스] 백업
-│   ├── repositories.py  # 저장 파일별 저장소
-│   ├── storage.py       # JSONL 한 줄씩 읽기와 원자적 쓰기
-│   ├── models.py        # dataclass
-│   ├── validators.py    # 입력 검증
-│   ├── formatters.py    # 표 정렬
-│   ├── decorators.py    # 예외 처리, 실행 로그
-│   └── errors.py        # 예외 클래스
+│   ├── __main__.py          # 진입점 (python -m budget_app)
+│   ├── cli/
+│   │   ├── parser.py        # 명령과 옵션 정의
+│   │   ├── commands.py      # 명령별 입력, 검증, 출력
+│   │   └── formatters.py    # 표 정렬
+│   ├── services/
+│   │   ├── ledger.py        # 거래, 카테고리, 예산의 업무 규칙
+│   │   ├── csv_service.py   # CSV import/export
+│   │   └── backup.py        # [보너스] 백업
+│   ├── storage/
+│   │   ├── repositories.py  # 저장 파일별 저장소
+│   │   └── jsonl.py         # JSONL 한 줄씩 읽기와 원자적 쓰기
+│   ├── domain/
+│   │   ├── models.py        # dataclass
+│   │   └── validators.py    # 입력 검증
+│   ├── decorators.py        # 예외 처리, 실행 로그
+│   └── errors.py            # 예외 클래스
 ├── tests/               # unittest
 ├── docs/
 │   ├── DESIGN.md        # 설계 결정
-│   └── EXPLAIN.md       # 코드 설명
+│   ├── EXPLAIN.md       # 코드 설명
+│   └── DEMO.md          # 시연 순서
 └── README.md
 ```
 
-호출 방향은 `cli → commands → services → repositories → storage`입니다. 설계 결정은 [docs/DESIGN.md](docs/DESIGN.md), 코드 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md)에 있습니다.
+호출 방향은 `cli → commands → services → repositories → jsonl`입니다. 설계 결정은 [docs/DESIGN.md](docs/DESIGN.md), 코드 설명은 [docs/EXPLAIN.md](docs/EXPLAIN.md)에 있습니다.
 
 ---
 

@@ -3,7 +3,7 @@
 import re
 from datetime import date
 
-from .errors import ValidationError
+from ..errors import ValidationError
 
 TYPES: tuple[str, ...] = ("income", "expense")
 MAX_AMOUNT_DIGITS = 15

@@ -4,8 +4,7 @@ import itertools
 from collections import Counter
 from collections.abc import Iterator
 
-from .errors import ConflictError, NotFoundError, ValidationError
-from .models import (
+from ..domain.models import (
     Budget,
     MonthlySummary,
     NewTransaction,
@@ -13,7 +12,8 @@ from .models import (
     Transaction,
     TransactionChanges,
 )
-from .repositories import BudgetStore, CategoryStore, TransactionRepository
+from ..errors import ConflictError, NotFoundError, ValidationError
+from ..storage.repositories import BudgetStore, CategoryStore, TransactionRepository
 
 
 class CategoryService:

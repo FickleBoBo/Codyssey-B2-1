@@ -154,17 +154,17 @@ tail -5 data/app.log
 
 ```bash
 cd "$PYTHONPATH"
-grep -n "yield" budget_app/storage.py budget_app/repositories.py budget_app/services.py
+grep -n "yield" budget_app/storage/jsonl.py budget_app/storage/repositories.py budget_app/services/ledger.py
 grep -rn -E "@(logged|handle_errors)" budget_app
 python -m unittest
 ```
 
-| 주제        | 열 파일과 함수                                            | 한 문장 설명                                                 |
-| ----------- | --------------------------------------------------------- | ------------------------------------------------------------ |
-| 계층        | `commands.py`의 `add` → `services.py` → `repositories.py` | 입출력, 업무 규칙, 파일 저장을 나눴습니다                    |
-| 제너레이터  | `storage.py`의 `read_jsonl`                               | 한 줄씩 읽어 넘겨서 파일이 커도 메모리가 늘지 않습니다       |
-| 데코레이터  | `decorators.py`의 `handle_errors`, `logged`               | 예외 처리와 실행 기록을 명령마다 반복하지 않습니다           |
-| 타입 힌트   | `repositories.py`의 `find`                                | `Transaction \| None`이라 없는 경우를 처리해야 함이 보입니다 |
-| 원자적 저장 | `storage.py`의 `atomic_write`                             | 임시 파일에 다 쓴 뒤 한 번에 교체합니다                      |
+| 주제        | 열 파일과 함수                                                               | 한 문장 설명                                                 |
+| ----------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------ |
+| 계층        | `cli/commands.py`의 `add` → `services/ledger.py` → `storage/repositories.py` | 입출력, 업무 규칙, 파일 저장을 나눴습니다                    |
+| 제너레이터  | `storage/jsonl.py`의 `read_jsonl`                                            | 한 줄씩 읽어 넘겨서 파일이 커도 메모리가 늘지 않습니다       |
+| 데코레이터  | `decorators.py`의 `handle_errors`, `logged`                                  | 예외 처리와 실행 기록을 명령마다 반복하지 않습니다           |
+| 타입 힌트   | `storage/repositories.py`의 `find`                                           | `Transaction \| None`이라 없는 경우를 처리해야 함이 보입니다 |
+| 원자적 저장 | `storage/jsonl.py`의 `atomic_write`                                          | 임시 파일에 다 쓴 뒤 한 번에 교체합니다                      |
 
 더 자세한 설명과 예상 질문은 [EXPLAIN.md](EXPLAIN.md)에 있습니다.

@@ -6,24 +6,25 @@ from collections.abc import Callable, Collection, Iterable, Iterator
 from pathlib import Path
 from typing import TypeVar
 
-from . import storage, validators
-from .errors import ValidationError
-from .models import Budget, NewTransaction, Transaction
+from ..domain import validators
+from ..domain.models import Budget, NewTransaction, Transaction
+from ..errors import ValidationError
+from . import jsonl
 
 DEFAULT_CATEGORIES: tuple[str, ...] = ("food", "transport", "rent", "salary", "etc")
 
 T = TypeVar("T")
 
 
-def _convert(path: Path, record: storage.Record, factory: Callable[..., T]) -> T:
+def _convert(path: Path, record: jsonl.Record, factory: Callable[..., T]) -> T:
     try:
         return factory(record)
     except ValueError:
         content = json.dumps(record, ensure_ascii=False)
-        raise storage.corrupt(path, content, "필드 오류") from None
+        raise jsonl.corrupt(path, content, "필드 오류") from None
 
 
-def _category_name(record: storage.Record) -> str:
+def _category_name(record: jsonl.Record) -> str:
     try:
         return validators.parse_name(record["name"])
     except (KeyError, AttributeError, ValidationError) as error:
@@ -42,17 +43,17 @@ class TransactionRepository:
 
     def initialize(self) -> None:
         if not self.path.exists():
-            storage.write_jsonl(self.path, [])
+            jsonl.write_jsonl(self.path, [])
 
     def iter_newest_first(self) -> Iterator[Transaction]:
         """파일을 한 줄씩 읽으며 Transaction을 넘긴다. 순서가 어긋나면 오류."""
         previous: tuple[str, int] | None = None
-        for record in storage.read_jsonl(self.path):
+        for record in jsonl.read_jsonl(self.path):
             transaction = _convert(self.path, record, Transaction.from_record)
             key = transaction.sort_key
             if previous is not None and key >= previous:
                 content = json.dumps(record, ensure_ascii=False)
-                raise storage.corrupt(self.path, content, "정렬 순서 또는 id 중복")
+                raise jsonl.corrupt(self.path, content, "정렬 순서 또는 id 중복")
             previous = key
             yield transaction
 
@@ -89,22 +90,22 @@ class TransactionRepository:
             key=lambda tx: tx.sort_key,
             reverse=True,  # 두 흐름 모두 큰 값이 먼저다.
         )
-        storage.write_jsonl(self.path, (tx.to_record() for tx in merged))
+        jsonl.write_jsonl(self.path, (tx.to_record() for tx in merged))
 
     def _reserve_numbers(self, count: int) -> int:
         """번호를 거래보다 먼저 저장한다. 중간에 죽으면 번호가 빌 뿐 겹치지 않는다."""
         first = self._next_number()
-        storage.write_jsonl(self.meta_path, [{"next_id": first + count}])
+        jsonl.write_jsonl(self.meta_path, [{"next_id": first + count}])
         return first
 
     def _next_number(self) -> int:
-        records = list(storage.read_jsonl(self.meta_path))
+        records = list(jsonl.read_jsonl(self.meta_path))
         if not records:
             numbers = (tx.sort_key[1] for tx in self.iter_newest_first())
             return max(numbers, default=0) + 1
         number = records[0].get("next_id")
         if type(number) is not int or number < 1:
-            raise storage.corrupt(self.meta_path, json.dumps(records[0]), "next_id")
+            raise jsonl.corrupt(self.meta_path, json.dumps(records[0]), "next_id")
         return number
 
 
@@ -122,7 +123,7 @@ class CategoryStore:
     def names(self) -> list[str]:
         return [
             _convert(self.path, record, _category_name)
-            for record in storage.read_jsonl(self.path)
+            for record in jsonl.read_jsonl(self.path)
         ]
 
     def add(self, name: str) -> None:
@@ -132,7 +133,7 @@ class CategoryStore:
         self._save([existing for existing in self.names() if existing != name])
 
     def _save(self, names: Iterable[str]) -> None:
-        storage.write_jsonl(self.path, ({"name": name} for name in names))
+        jsonl.write_jsonl(self.path, ({"name": name} for name in names))
 
 
 class BudgetStore:
@@ -141,7 +142,7 @@ class BudgetStore:
 
     def initialize(self) -> None:
         if not self.path.exists():
-            storage.write_jsonl(self.path, [])
+            jsonl.write_jsonl(self.path, [])
 
     def get(self, month: str) -> Budget | None:
         return self._load().get(month)
@@ -149,13 +150,13 @@ class BudgetStore:
     def save(self, budget: Budget) -> None:
         budgets = self._load()
         budgets[budget.month] = budget
-        storage.write_jsonl(
+        jsonl.write_jsonl(
             self.path, (budgets[month].to_record() for month in sorted(budgets))
         )
 
     def _load(self) -> dict[str, Budget]:
         budgets = (
             _convert(self.path, record, Budget.from_record)
-            for record in storage.read_jsonl(self.path)
+            for record in jsonl.read_jsonl(self.path)
         )
         return {budget.month: budget for budget in budgets}

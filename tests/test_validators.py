@@ -1,8 +1,8 @@
 import unittest
 
-from budget_app import validators as v
+from budget_app.domain import validators as v
+from budget_app.domain.models import Transaction
 from budget_app.errors import ValidationError
-from budget_app.models import Transaction
 
 
 class ValidatorTest(unittest.TestCase):

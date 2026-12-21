@@ -7,14 +7,20 @@ from datetime import datetime
 from pathlib import Path
 from typing import TypeVar
 
-from . import formatters, validators
-from .backup import create_backup
-from .csv_service import CsvService
-from .decorators import EXIT_OK, logged, print_error
-from .errors import ValidationError
-from .models import NewTransaction, SearchFilter, Transaction, TransactionChanges
-from .repositories import BudgetStore, CategoryStore, TransactionRepository
-from .services import BudgetService, CategoryService, TransactionService
+from ..decorators import EXIT_OK, logged, print_error
+from ..domain import validators
+from ..domain.models import (
+    NewTransaction,
+    SearchFilter,
+    Transaction,
+    TransactionChanges,
+)
+from ..errors import ValidationError
+from ..services.backup import create_backup
+from ..services.csv_service import CsvService
+from ..services.ledger import BudgetService, CategoryService, TransactionService
+from ..storage.repositories import BudgetStore, CategoryStore, TransactionRepository
+from . import formatters
 
 T = TypeVar("T")
 

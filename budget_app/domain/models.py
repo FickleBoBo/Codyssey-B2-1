@@ -3,8 +3,8 @@
 from dataclasses import asdict, dataclass, replace
 from typing import Any
 
+from ..errors import ValidationError
 from . import validators
-from .errors import ValidationError
 
 
 @dataclass(frozen=True)

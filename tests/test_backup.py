@@ -2,7 +2,7 @@ import unittest
 import zipfile
 from datetime import datetime
 
-from budget_app.backup import DATA_FILES, create_backup
+from budget_app.services.backup import DATA_FILES, create_backup
 from tests.cli_case import CliTestCase
 
 

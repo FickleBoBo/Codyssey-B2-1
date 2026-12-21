@@ -3,7 +3,7 @@
 import unicodedata
 from collections.abc import Iterable
 
-from .models import MonthlySummary, Transaction
+from ..domain.models import MonthlySummary, Transaction
 
 AMOUNT_WIDTH = 10
 

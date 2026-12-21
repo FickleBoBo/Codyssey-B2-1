@@ -6,8 +6,8 @@ import sys
 from pathlib import Path
 from typing import NoReturn
 
+from ..decorators import EXIT_USAGE, handle_errors, logger, print_error
 from . import commands
-from .decorators import EXIT_USAGE, handle_errors, logger, print_error
 
 DEFAULT_DATA_DIR = "data"
 DEFAULT_LIMIT = "20"
