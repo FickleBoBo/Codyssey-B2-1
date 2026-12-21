@@ -5,37 +5,27 @@ from collections.abc import Iterable, Iterator
 from pathlib import Path
 from typing import Any
 
-from ..errors import CorruptDataError
+from ..errors import AppError
 
 Record = dict[str, Any]
-
-
-def corrupt(path: Path, content: str, reason: str) -> CorruptDataError:
-    preview = content if len(content) <= 80 else content[:80] + "..."
-    return CorruptDataError(
-        f"손상된 데이터가 있습니다 ({reason}): {path}: {preview!r}",
-        "해당 줄을 직접 고치거나 삭제한 뒤 다시 실행해 주세요.",
-    )
-
-
-def _parse(path: Path, raw: bytes) -> Record:
-    try:
-        record = json.loads(raw.decode("utf-8"))
-    except ValueError:
-        raise corrupt(path, raw.decode("utf-8", "replace"), "JSON 아님") from None
-    if not isinstance(record, dict):
-        raise corrupt(path, raw.decode("utf-8"), "객체 아님")
-    return record
 
 
 def read_jsonl(path: Path) -> Iterator[Record]:
     """한 줄씩 읽어 넘긴다. 파일이 없으면 아무것도 넘기지 않는다."""
     if not path.exists():
         return
-    with path.open("rb") as file:
-        for line in file:  # 파일 객체는 한 줄씩 읽어 준다.
-            if line.strip():
-                yield _parse(path, line.rstrip(b"\r\n"))
+    with path.open(encoding="utf-8") as file:
+        for number, line in enumerate(file, 1):  # 파일 객체는 한 줄씩 읽어 준다.
+            if not line.strip():
+                continue
+            try:
+                record = json.loads(line)
+            except json.JSONDecodeError:
+                raise AppError(
+                    f"손상된 데이터가 있습니다: {path} {number}번째 줄",
+                    "해당 줄을 직접 고치거나 삭제한 뒤 다시 실행해 주세요.",
+                ) from None
+            yield record
 
 
 def write_jsonl(path: Path, records: Iterable[Record]) -> None:

@@ -97,11 +97,23 @@ python -m budget_app list
 ## 5. 카테고리
 
 ```bash
-python -m budget_app category add --name hobby
-python -m budget_app category list
-python -m budget_app category remove --name hobby
-python -m budget_app category remove --name rent
+python -m budget_app category add
 ```
+
+`카테고리명:` 질문에 `hobby`를 입력합니다.
+
+```bash
+python -m budget_app category list
+python -m budget_app category remove
+```
+
+`hobby`를 입력합니다.
+
+```bash
+python -m budget_app category remove
+```
+
+`rent`를 입력합니다.
 
 보여 줄 것: 마지막 명령은 사용 중이라 차단됩니다.
 

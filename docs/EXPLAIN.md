@@ -104,10 +104,10 @@ add, update, delete, import는 [저장소](../budget_app/storage/repositories.py
 `def find(self, transaction_id: str) -> Transaction | None`은 "문자열을 받아 거래를 주거나, 없으면 `None`"이라는 약속입니다.
 
 - 호출하는 쪽이 `None`을 처리해야 한다는 것이 보입니다.
-- `NewTransaction`(id 없음)과 `Transaction`(id 있음)을 나눠, 저장 전과 후를 헷갈리지 않습니다.
+- 거래를 `dict`가 아니라 `Transaction`으로 다뤄, 어떤 필드가 어떤 타입인지 바로 보입니다.
 - 편집기가 자동 완성과 오류 표시를 해 줍니다.
 
-타입 힌트는 실행 중에 검사하지 않습니다. 그래서 입력값은 [`validators.py`](../budget_app/domain/validators.py)가, 파일의 값은 `from_record`가 따로 검사합니다.
+타입 힌트는 실행 중에 검사하지 않습니다. 그래서 사용자 입력과 CSV 값은 [`validators.py`](../budget_app/domain/validators.py)가 검사합니다. 저장 파일은 프로그램이 검사한 값만 쓰므로, 읽을 때는 JSON 형식과 필드 구성만 확인합니다.
 
 `T`(`ask`에서 사용)는 "넘긴 함수가 돌려주는 타입이 곧 결과 타입"이라는 뜻입니다. `parse_amount`를 넘기면 `int`가 됩니다.
 

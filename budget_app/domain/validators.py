@@ -6,13 +6,11 @@ from datetime import date
 from ..errors import ValidationError
 
 TYPES: tuple[str, ...] = ("income", "expense")
-MAX_AMOUNT_DIGITS = 15
 ID_PREFIX = "TX-"
 
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _MONTH = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
 _DIGITS = re.compile(r"[0-9]+")
-_ID = re.compile(r"TX-[0-9]{6,}")
 
 
 def parse_text(value: str) -> str:
@@ -42,11 +40,11 @@ def parse_month(value: str) -> str:
 
 def _positive(value: str, subject: str, example: str) -> int:
     text = value.strip()
-    if len(text) <= MAX_AMOUNT_DIGITS and _DIGITS.fullmatch(text) and int(text) > 0:
+    if _DIGITS.fullmatch(text) and int(text) > 0:
         return int(text)
     raise ValidationError(
         f"{subject} 1 이상의 정수여야 합니다.",
-        f"숫자만 입력해 주세요 (최대 {MAX_AMOUNT_DIGITS}자리). 예: {example}",
+        f"숫자만 입력해 주세요. 예: {example}",
     )
 
 
@@ -69,11 +67,9 @@ def parse_type(value: str) -> str:
 def parse_name(value: str) -> str:
     """카테고리 이름."""
     text = value.strip()
-    if text and text.isprintable():
+    if text:
         return text
-    raise ValidationError(
-        "카테고리 이름이 비었거나 사용할 수 없는 문자가 있습니다.", "예: food"
-    )
+    raise ValidationError("카테고리 이름이 비어 있습니다.", "예: food")
 
 
 def parse_tags(value: str) -> tuple[str, ...]:
@@ -86,23 +82,9 @@ def parse_tags(value: str) -> tuple[str, ...]:
     return tuple(tags)
 
 
-def parse_id(value: str) -> str:
-    text = value.strip().upper()
-    if _ID.fullmatch(text):
-        return text
-    raise ValidationError("id 형식이 올바르지 않습니다.", "예: TX-000012")
-
-
 def format_id(number: int) -> str:
     return f"{ID_PREFIX}{number:06d}"
 
 
 def id_number(transaction_id: str) -> int:
     return int(transaction_id.removeprefix(ID_PREFIX))
-
-
-def check_range(date_from: str | None, date_to: str | None) -> None:
-    if date_from and date_to and date_from > date_to:
-        raise ValidationError(
-            "시작 날짜가 종료 날짜보다 늦습니다.", "--from <= --to 로 지정해 주세요."
-        )

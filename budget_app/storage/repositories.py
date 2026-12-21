@@ -1,30 +1,15 @@
 """저장 파일별 저장소. 파일 구조는 알지만 업무 규칙은 모른다."""
 
 import itertools
-import json
-from collections.abc import Callable, Iterable, Iterator
-from dataclasses import asdict
+from collections.abc import Iterable, Iterator
+from dataclasses import asdict, replace
 from pathlib import Path
-from typing import TypeVar
 
 from ..domain import validators
-from ..domain.models import Budget, NewTransaction, Transaction
-from ..errors import ValidationError
+from ..domain.models import Budget, Transaction
 from . import jsonl
 
 DEFAULT_CATEGORIES: tuple[str, ...] = ("food", "transport", "rent", "salary", "etc")
-
-T = TypeVar("T")
-
-
-def _load(path: Path, factory: Callable[[jsonl.Record], T]) -> Iterator[T]:
-    """한 줄씩 읽어 객체로 바꾼다. 값이 잘못된 줄은 손상으로 알린다."""
-    for record in jsonl.read_jsonl(path):
-        try:
-            yield factory(record)
-        except (KeyError, TypeError, AttributeError, ValidationError):
-            content = json.dumps(record, ensure_ascii=False)
-            raise jsonl.corrupt(path, content, "필드 오류") from None
 
 
 class TransactionRepository:
@@ -38,7 +23,8 @@ class TransactionRepository:
 
     def iter_all(self) -> Iterator[Transaction]:
         """저장된 순서대로 한 건씩 넘긴다."""
-        return _load(self.path, Transaction.from_record)
+        for record in jsonl.read_jsonl(self.path):
+            yield Transaction.from_record(record)
 
     def find(self, transaction_id: str) -> Transaction | None:
         for transaction in self.iter_all():
@@ -46,13 +32,13 @@ class TransactionRepository:
                 return transaction
         return None
 
-    def add_many(self, items: list[NewTransaction]) -> list[Transaction]:
+    def add_many(self, items: list[Transaction]) -> list[Transaction]:
         """id를 발급하고 한 번의 파일 교체로 모두 저장한다."""
         if not items:
             return []
         first = self._reserve_numbers(len(items))
         added = [
-            Transaction(id=validators.format_id(number), **asdict(item))
+            replace(item, id=validators.format_id(number))
             for number, item in enumerate(items, first)
         ]
         # chain: 기존 거래 뒤에 새 거래를 이어 붙인다.
@@ -72,12 +58,10 @@ class TransactionRepository:
         """다음 번호를 meta.json에 저장해 삭제한 id를 다시 쓰지 않는다."""
         records = list(jsonl.read_jsonl(self.meta_path))
         if records:
-            first = records[0].get("next_id")
+            first = records[0]["next_id"]
         else:
             numbers = (tx.sort_key[1] for tx in self.iter_all())
             first = max(numbers, default=0) + 1
-        if type(first) is not int:
-            raise jsonl.corrupt(self.meta_path, json.dumps(records[0]), "next_id")
         # 거래보다 먼저 저장한다. 중간에 죽으면 번호가 빌 뿐 겹치지 않는다.
         jsonl.write_jsonl(self.meta_path, [{"next_id": first + count}])
         return first
@@ -95,9 +79,7 @@ class CategoryStore:
         return True
 
     def names(self) -> list[str]:
-        return list(
-            _load(self.path, lambda record: validators.parse_name(record["name"]))
-        )
+        return [record["name"] for record in jsonl.read_jsonl(self.path)]
 
     def add(self, name: str) -> None:
         self._save([*self.names(), name])
@@ -128,4 +110,5 @@ class BudgetStore:
         )
 
     def _by_month(self) -> dict[str, Budget]:
-        return {budget.month: budget for budget in _load(self.path, Budget.from_record)}
+        budgets = (Budget(**record) for record in jsonl.read_jsonl(self.path))
+        return {budget.month: budget for budget in budgets}

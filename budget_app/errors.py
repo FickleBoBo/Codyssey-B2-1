@@ -12,15 +12,3 @@ class AppError(Exception):
 
 class ValidationError(AppError):
     """입력값이 규칙에 맞지 않는다."""
-
-
-class NotFoundError(AppError):
-    """요청한 데이터가 없다."""
-
-
-class ConflictError(AppError):
-    """현재 데이터 상태 때문에 작업할 수 없다."""
-
-
-class CorruptDataError(AppError):
-    """저장 파일의 내용이 손상되었다."""

@@ -122,12 +122,12 @@ def build_parser() -> argparse.ArgumentParser:
     category = _add_command(subparsers, common, "category", "카테고리 관리")
     actions = category.add_subparsers(title="동작", required=True, metavar="<action>")
     _add_command(actions, common, "list", "카테고리 목록", commands.category_list)
-    for name, help_text, handler in (
-        ("add", "카테고리 추가", commands.category_add),
-        ("remove", "카테고리 삭제", commands.category_remove),
-    ):
-        sub = _add_command(actions, common, name, help_text, handler)
-        sub.add_argument("--name", help="카테고리 이름 (생략하면 대화형)")
+    _add_command(
+        actions, common, "add", "카테고리 추가 (대화형)", commands.category_add
+    )
+    _add_command(
+        actions, common, "remove", "카테고리 삭제 (대화형)", commands.category_remove
+    )
 
     return parser
 

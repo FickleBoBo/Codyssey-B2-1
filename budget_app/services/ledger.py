@@ -6,12 +6,11 @@ from collections import Counter
 from ..domain.models import (
     Budget,
     MonthlySummary,
-    NewTransaction,
     SearchFilter,
     Transaction,
     TransactionChanges,
 )
-from ..errors import ConflictError, NotFoundError, ValidationError
+from ..errors import AppError, ValidationError
 from ..storage.repositories import BudgetStore, CategoryStore, TransactionRepository
 
 
@@ -36,7 +35,7 @@ class CategoryService:
 
     def add(self, name: str) -> None:
         if name in self._categories.names():
-            raise ConflictError(
+            raise AppError(
                 f"이미 있는 카테고리입니다: {name}", "category list로 확인해 주세요."
             )
         self._categories.add(name)
@@ -44,20 +43,14 @@ class CategoryService:
     def remove(self, name: str) -> None:
         names = self._categories.names()
         if name not in names:
-            raise NotFoundError(
+            raise AppError(
                 f"없는 카테고리입니다: {name}", "category list로 확인해 주세요."
             )
         used = sum(1 for tx in self._transactions.iter_all() if tx.category == name)
         if used:
-            raise ConflictError(
+            raise AppError(
                 f"사용 중인 카테고리는 삭제할 수 없습니다: {name} ({used}건)",
                 f"search --category {name} 로 확인한 뒤 수정하거나 삭제해 주세요.",
-            )
-        if len(names) == 1:
-            # 비우면 다음 실행에서 기본 카테고리가 다시 생겨 지운 것이 되살아난다.
-            raise ConflictError(
-                f"마지막 카테고리는 삭제할 수 없습니다: {name}",
-                "category add로 다른 카테고리를 먼저 등록해 주세요.",
             )
         self._categories.remove(name)
 
@@ -69,7 +62,7 @@ class TransactionService:
         self._transactions = transactions
         self._categories = categories
 
-    def add(self, new: NewTransaction) -> Transaction:
+    def add(self, new: Transaction) -> Transaction:
         self._categories.require(new.category)
         (added,) = self._transactions.add_many([new])
         return added
@@ -100,7 +93,7 @@ class TransactionService:
     def _require(self, transaction_id: str) -> Transaction:
         found = self._transactions.find(transaction_id)
         if found is None:
-            raise NotFoundError(
+            raise AppError(
                 f"없는 데이터입니다: {transaction_id}",
                 "list 또는 search로 id를 확인해 주세요.",
             )

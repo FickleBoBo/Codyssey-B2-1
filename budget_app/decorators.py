@@ -2,7 +2,6 @@
 
 import functools
 import logging
-import os
 import sys
 import time
 from collections.abc import Callable
@@ -30,20 +29,13 @@ def handle_errors(func: Callable[..., int]) -> Callable[..., int]:
     @functools.wraps(func)
     def wrapper(*args, **kwargs) -> int:
         try:
-            code = func(*args, **kwargs)
-            sys.stdout.flush()
-            return code
+            return func(*args, **kwargs)
         except AppError as error:
             print_error(error.message, error.hint)
             return EXIT_ERROR
         except (KeyboardInterrupt, EOFError):
             print("\n[중단] 입력이 중단되었습니다.", file=sys.stderr)
             return EXIT_INTERRUPTED
-        except BrokenPipeError:
-            # `list | head`처럼 읽는 쪽이 먼저 닫힌 경우. 종료할 때 남은 출력을
-            # 내보내다 다시 오류가 나지 않도록 표준 출력을 빈 곳으로 돌린다.
-            os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
-            return EXIT_OK
         except OSError as error:
             logger.exception("파일 오류")
             print_error(

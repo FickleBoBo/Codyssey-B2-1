@@ -9,7 +9,6 @@ from typing import TypeVar
 from ..decorators import EXIT_OK, logged, print_error
 from ..domain import validators
 from ..domain.models import (
-    NewTransaction,
     SearchFilter,
     Transaction,
     TransactionChanges,
@@ -68,7 +67,7 @@ def add(app: App, args: argparse.Namespace) -> int:
     memo = ask("메모(선택)", validators.parse_text)
     tags = ask("태그(쉼표로 구분, 없으면 엔터)", validators.parse_tags)
     added = app.transactions.add(
-        NewTransaction(new_type, new_date, amount, category, memo, tags)
+        Transaction("", new_type, new_date, amount, category, memo, tags)
     )
     print(f"[저장 완료] id={added.id}")
     return EXIT_OK
@@ -102,16 +101,13 @@ def search(app: App, args: argparse.Namespace) -> int:
         q=_optional(args.q, validators.parse_text),
         tag=_optional(args.tag, validators.parse_text),
     )
-    validators.check_range(criteria.date_from, criteria.date_to)
-    if criteria.category is not None:
-        app.categories.require(criteria.category)
     _print_transactions(app.transactions.search(criteria), "검색 결과가 없습니다.")
     return EXIT_OK
 
 
 @logged
 def update(app: App, args: argparse.Namespace) -> int:
-    transaction_id = validators.parse_id(args.id)
+    transaction_id = args.id.strip()
     changes = TransactionChanges(
         type=_optional(args.type, validators.parse_type),
         date=_optional(args.date, validators.parse_date),
@@ -120,11 +116,6 @@ def update(app: App, args: argparse.Namespace) -> int:
         memo=_optional(args.memo, validators.parse_text),
         tags=_optional(args.tags, validators.parse_tags),
     )
-    if changes == TransactionChanges():
-        raise ValidationError(
-            "바꿀 항목이 없습니다.",
-            "--date, --type, --category, --amount, --memo, --tags 중 하나 이상.",
-        )
     app.transactions.update(transaction_id, changes)
     print(f"[수정 완료] id={transaction_id}")
     return EXIT_OK
@@ -132,7 +123,7 @@ def update(app: App, args: argparse.Namespace) -> int:
 
 @logged
 def delete(app: App, args: argparse.Namespace) -> int:
-    transaction_id = validators.parse_id(args.id)
+    transaction_id = args.id.strip()
     app.transactions.delete(transaction_id)
     print(f"[삭제 완료] id={transaction_id}")
     return EXIT_OK
@@ -141,19 +132,13 @@ def delete(app: App, args: argparse.Namespace) -> int:
 @logged
 def category_list(app: App, args: argparse.Namespace) -> int:
     for name in app.categories.names():
-        print(f"- {formatters.clean(name)}")
+        print(f"- {name}")
     return EXIT_OK
-
-
-def _category_name(args: argparse.Namespace) -> str:
-    if args.name is None:
-        return ask("카테고리명", validators.parse_name)
-    return validators.parse_name(args.name)
 
 
 @logged
 def category_add(app: App, args: argparse.Namespace) -> int:
-    name = _category_name(args)
+    name = ask("카테고리명", validators.parse_name)
     app.categories.add(name)
     print(f"[저장 완료] category={name}")
     return EXIT_OK
@@ -161,7 +146,7 @@ def category_add(app: App, args: argparse.Namespace) -> int:
 
 @logged
 def category_remove(app: App, args: argparse.Namespace) -> int:
-    name = _category_name(args)
+    name = ask("카테고리명", validators.parse_name)
     app.categories.remove(name)
     print(f"[삭제 완료] category={name}")
     return EXIT_OK
@@ -205,7 +190,6 @@ def export(app: App, args: argparse.Namespace) -> int:
             "내보낼 기간이 필요합니다.",
             "--month YYYY-MM 또는 --from 과 --to 를 함께 지정해 주세요.",
         )
-    validators.check_range(date_from, date_to)
     if month is not None:
         # 날짜는 문자열 순서가 곧 시간 순서라 31일이 없는 달에도 맞다.
         date_from = max(date_from or "", f"{month}-01")
@@ -220,6 +204,6 @@ def export(app: App, args: argparse.Namespace) -> int:
 def import_transactions(app: App, args: argparse.Namespace) -> int:
     result = app.csv.import_file(Path(args.source))
     for number, reason in result.skipped:
-        print(f"[건너뜀] {number}행: {formatters.clean(reason)}", file=sys.stderr)
+        print(f"[건너뜀] {number}행: {reason}", file=sys.stderr)
     print(f"[완료] imported={result.imported}, skipped={len(result.skipped)}")
     return EXIT_OK

@@ -5,7 +5,7 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from ..domain import validators
-from ..domain.models import ImportResult, NewTransaction, Transaction
+from ..domain.models import ImportResult, Transaction
 from ..errors import ValidationError
 from ..storage.repositories import TransactionRepository
 from .ledger import CategoryService
@@ -60,30 +60,20 @@ class CsvService:
 
     def import_file(self, path: Path) -> ImportResult:
         """유효한 행을 한 번에 저장한다. 잘못된 행은 건너뛰고 사유를 남긴다."""
-        valid: list[NewTransaction] = []
+        valid: list[Transaction] = []
         skipped: list[tuple[int, str]] = []
         names = set(self._categories.names())
-        try:
-            with path.open(encoding="utf-8-sig", newline="") as file:
-                rows = csv.reader(file, strict=True)
-                header = self._read_header(next(rows, []))
-                # 행 번호는 머리글을 1로 센 CSV 레코드 번호다.
-                for number, row in enumerate(rows, 2):
-                    if not any(cell.strip() for cell in row):
-                        continue
-                    try:
-                        valid.append(self._parse_row(header, row, names))
-                    except ValidationError as error:
-                        skipped.append((number, error.message))
-        except UnicodeDecodeError:
-            raise ValidationError(
-                "CSV 파일이 UTF-8이 아닙니다.", "UTF-8로 저장한 뒤 다시 시도해 주세요."
-            ) from None
-        except csv.Error as error:
-            raise ValidationError(
-                f"CSV 형식이 올바르지 않습니다: {error}",
-                "따옴표가 짝이 맞는지 확인해 주세요. 저장된 내용은 없습니다.",
-            ) from None
+        with path.open(encoding="utf-8-sig", newline="") as file:
+            rows = csv.reader(file)
+            header = self._read_header(next(rows, []))
+            # 행 번호는 머리글을 1로 센 CSV 레코드 번호다.
+            for number, row in enumerate(rows, 2):
+                if not any(cell.strip() for cell in row):
+                    continue
+                try:
+                    valid.append(self._parse_row(header, row, names))
+                except ValidationError as error:
+                    skipped.append((number, error.message))
         self._transactions.add_many(valid)
         return ImportResult(len(valid), tuple(skipped))
 
@@ -99,18 +89,15 @@ class CsvService:
         return header
 
     @staticmethod
-    def _parse_row(
-        header: list[str], row: list[str], names: set[str]
-    ) -> NewTransaction:
-        if any(cell.strip() for cell in row[len(header) :]):
-            raise ValidationError("열이 머리글보다 많습니다.", "쉼표를 확인해 주세요.")
+    def _parse_row(header: list[str], row: list[str], names: set[str]) -> Transaction:
         values = dict(zip(header, row, strict=False))
         category = validators.parse_name(values.get("category", ""))
         if category not in names:
             raise ValidationError(
                 f"등록되지 않은 카테고리입니다: {category}", "category add로 등록"
             )
-        return NewTransaction(
+        return Transaction(
+            id="",
             type=validators.parse_type(values.get("type", "")),
             date=validators.parse_date(values.get("date", "")),
             amount=validators.parse_amount(values.get("amount", "")),

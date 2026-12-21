@@ -3,15 +3,10 @@
 from ..domain.models import MonthlySummary, Transaction
 
 
-def clean(text: str) -> str:
-    """줄바꿈, 탭, 터미널 제어 문자를 공백으로 바꿔 한 줄로 만든다."""
-    return "".join(char if char.isprintable() else " " for char in text)
-
-
 def format_transaction(tx: Transaction) -> str:
-    memo = clean(tx.memo)
+    memo = tx.memo
     if tx.tags:
-        tags = " ".join(f"#{clean(tag)}" for tag in tx.tags)
+        tags = " ".join(f"#{tag}" for tag in tx.tags)
         memo = f"{memo} {tags}".lstrip()
     columns = [tx.id, tx.date, tx.type, tx.category, str(tx.amount), memo]
     return " | ".join(columns).rstrip()
@@ -40,7 +35,7 @@ def format_summary(summary: MonthlySummary) -> list[str]:
         return lines
     lines.append(f"지출 TOP {len(summary.top_expenses)}")
     lines += [
-        f"{rank}) {clean(name)} {amount}원"
+        f"{rank}) {name} {amount}원"
         for rank, (name, amount) in enumerate(summary.top_expenses, 1)
     ]
     return lines

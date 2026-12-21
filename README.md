@@ -116,8 +116,8 @@ uvx ruff format --check . && uvx ruff check .   # uv 필요
 | `budget set --month 2024-01 --amount 500000`                | 예산 저장                                            |
 | `budget show --month 2024-01`                               | 예산 조회                                            |
 | `category list`                                             | 카테고리 목록                                        |
-| `category add --name hobby`                                 | 카테고리 추가 (`--name`을 생략하면 대화형)           |
-| `category remove --name hobby`                              | 카테고리 삭제 (`--name`을 생략하면 대화형)           |
+| `category add`                                              | 카테고리 추가 (이름을 입력)                          |
+| `category remove`                                           | 카테고리 삭제 (이름을 입력)                          |
 | `export --out export.csv --month 2024-01`                   | 월 단위 내보내기                                     |
 | `export --out export.csv --from 2024-01-01 --to 2024-03-31` | 기간 내보내기                                        |
 | `import --from export.csv`                                  | CSV 일괄 등록                                        |
@@ -129,7 +129,7 @@ uvx ruff format --check . && uvx ruff check .   # uv 필요
 | 최신순        | 거래 날짜 내림차순, 같은 날짜는 id 내림차순                           |
 | 입력 검증     | 대화형 입력은 틀리면 다시 묻고, 옵션 입력은 오류를 출력하고 종료      |
 | 기본 카테고리 | 카테고리 파일이 없거나 비면 `food, transport, rent, salary, etc` 생성 |
-| 카테고리 삭제 | 사용 중이면 차단하고 사용 건수를 알림. 마지막 1개도 차단              |
+| 카테고리 삭제 | 사용 중이면 차단하고 사용 건수를 알림                                 |
 | update        | 옵션 방식. 하나 이상 지정. `--memo ""`, `--tags ""`는 비우기          |
 | delete        | 확인 질문 없이 삭제. 삭제한 id는 다시 쓰지 않음                       |
 | summary       | TOP 기본값 3, 금액이 같으면 이름순                                    |
@@ -150,7 +150,7 @@ $ python -m budget_app add
 카테고리: food
 금액(양수): -1
 [오류] 금액은 1 이상의 정수여야 합니다.
-[힌트] 숫자만 입력해 주세요 (최대 15자리). 예: 15000
+[힌트] 숫자만 입력해 주세요. 예: 15000
 금액(양수): 15000
 메모(선택): 점심
 태그(쉼표로 구분, 없으면 엔터): meal
@@ -227,7 +227,7 @@ date,type,category,amount,memo,tags
 ```
 
 - 잘못된 행은 건너뛰고 행 번호(머리글이 1행)와 사유를 출력합니다. 나머지는 저장하며 종료 코드는 0입니다.
-- 필수 열이 없거나, UTF-8이 아니거나, 따옴표가 깨진 파일은 아무것도 저장하지 않고 실패합니다.
+- 필수 열이 없거나 UTF-8이 아닌 파일은 아무것도 저장하지 않고 실패합니다.
 - id 열이 없으므로 중복을 검사하지 않습니다. 같은 파일을 두 번 가져오면 두 번 저장됩니다.
 - export는 `--month` 또는 `--from`과 `--to`가 필요합니다. 함께 주면 겹치는 기간만 내보냅니다.
 - export 파일은 데이터 폴더와 그 하위 폴더에는 만들 수 없습니다.

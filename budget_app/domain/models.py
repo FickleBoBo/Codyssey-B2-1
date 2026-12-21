@@ -7,19 +7,9 @@ from . import validators
 
 
 @dataclass(frozen=True)
-class NewTransaction:
-    """아직 id가 없는, 검증을 마친 거래."""
-
-    type: str
-    date: str
-    amount: int
-    category: str
-    memo: str = ""
-    tags: tuple[str, ...] = ()
-
-
-@dataclass(frozen=True)
 class Transaction:
+    """거래 한 건. 새 거래는 id가 ""이고 저장할 때 발급된다."""
+
     id: str
     type: str
     date: str
@@ -34,19 +24,8 @@ class Transaction:
 
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> "Transaction":
-        """저장된 한 줄을 복원한다. 입력과 같은 검증 함수를 쓴다."""
-        memo, tags = record["memo"], record["tags"]
-        if not isinstance(memo, str) or not isinstance(tags, list):
-            raise TypeError("memo/tags")
-        return cls(
-            id=validators.parse_id(record["id"]),
-            type=validators.parse_type(record["type"]),
-            date=validators.parse_date(record["date"]),
-            amount=validators.parse_amount(str(record["amount"])),
-            category=validators.parse_name(record["category"]),
-            memo=memo,
-            tags=tuple(tags),
-        )
+        """저장된 한 줄을 복원한다. JSON의 태그 목록만 튜플로 바꾼다."""
+        return cls(**{**record, "tags": tuple(record["tags"])})
 
 
 @dataclass(frozen=True)
@@ -125,10 +104,3 @@ class ImportResult:
 class Budget:
     month: str
     amount: int
-
-    @classmethod
-    def from_record(cls, record: dict[str, Any]) -> "Budget":
-        return cls(
-            month=validators.parse_month(record["month"]),
-            amount=validators.parse_amount(str(record["amount"])),
-        )
