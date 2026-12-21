@@ -1,6 +1,6 @@
 """데이터 모델. 모두 변경 불가(frozen) dataclass."""
 
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from typing import Any
 
 from . import validators
@@ -62,6 +62,44 @@ class Transaction:
             )
         except (KeyError, TypeError, AttributeError, ValidationError) as error:
             raise ValueError(str(error)) from error
+
+
+@dataclass(frozen=True)
+class SearchFilter:
+    """지정한 조건을 모두 만족해야 일치한다. None은 조건 없음."""
+
+    date_from: str | None = None
+    date_to: str | None = None
+    type: str | None = None
+    category: str | None = None
+    q: str | None = None
+    tag: str | None = None
+
+    def matches(self, tx: Transaction) -> bool:
+        return (
+            (self.date_from is None or tx.date >= self.date_from)
+            and (self.date_to is None or tx.date <= self.date_to)
+            and (self.type is None or tx.type == self.type)
+            and (self.category is None or tx.category == self.category)
+            and (self.q is None or self.q.casefold() in tx.memo.casefold())
+            and (self.tag is None or self.tag in tx.tags)
+        )
+
+
+@dataclass(frozen=True)
+class TransactionChanges:
+    """update에서 바꿀 값. None은 그대로 둔다."""
+
+    type: str | None = None
+    date: str | None = None
+    amount: int | None = None
+    category: str | None = None
+    memo: str | None = None
+    tags: tuple[str, ...] | None = None
+
+    def apply(self, tx: Transaction) -> Transaction:
+        changes = {key: value for key, value in vars(self).items() if value is not None}
+        return replace(tx, **changes)
 
 
 @dataclass(frozen=True)

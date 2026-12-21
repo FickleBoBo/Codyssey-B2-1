@@ -4,7 +4,7 @@ import itertools
 from collections.abc import Iterator
 
 from .errors import ConflictError, NotFoundError, ValidationError
-from .models import NewTransaction, Transaction
+from .models import NewTransaction, SearchFilter, Transaction, TransactionChanges
 from .repositories import CategoryStore, TransactionRepository
 
 
@@ -64,3 +64,32 @@ class TransactionService:
 
     def list_recent(self, limit: int) -> Iterator[Transaction]:
         return itertools.islice(self._transactions.iter_newest_first(), limit)
+
+    def search(self, criteria: SearchFilter) -> Iterator[Transaction]:
+        """최신순. 시작 날짜보다 과거에 도달하면 더 읽지 않는다."""
+        for tx in self._transactions.iter_newest_first():
+            if criteria.date_from and tx.date < criteria.date_from:
+                return
+            if criteria.matches(tx):
+                yield tx
+
+    def update(self, transaction_id: str, changes: TransactionChanges) -> Transaction:
+        current = self._require(transaction_id)
+        if changes.category is not None:
+            self._categories.require(changes.category)
+        updated = changes.apply(current)
+        self._transactions.rewrite(drop_ids={transaction_id}, inserts=[updated])
+        return updated
+
+    def delete(self, transaction_id: str) -> None:
+        self._require(transaction_id)
+        self._transactions.rewrite(drop_ids={transaction_id})
+
+    def _require(self, transaction_id: str) -> Transaction:
+        found = self._transactions.find(transaction_id)
+        if found is None:
+            raise NotFoundError(
+                f"없는 데이터입니다: {transaction_id}",
+                "list 또는 search로 id를 확인해 주세요.",
+            )
+        return found

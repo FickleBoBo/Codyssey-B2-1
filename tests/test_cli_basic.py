@@ -86,7 +86,8 @@ class BasicCliTest(CliTestCase):
         self.assertEqual(err, b"")
 
     def test_every_help(self):
-        commands = [(), ("add",), ("list",), ("category",)]
+        commands = [(), ("add",), ("list",), ("search",), ("update",), ("delete",)]
+        commands += [("category",)]
         commands += [("category", name) for name in ("add", "list", "remove")]
         for argv in commands:
             with self.subTest(argv=argv):

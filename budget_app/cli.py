@@ -3,7 +3,7 @@
 import argparse
 import logging
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import NoReturn, TypeVar
 
@@ -17,7 +17,12 @@ from .decorators import (
     print_error,
 )
 from .errors import ValidationError
-from .models import NewTransaction
+from .models import (
+    NewTransaction,
+    SearchFilter,
+    Transaction,
+    TransactionChanges,
+)
 from .repositories import BudgetStore, CategoryStore, TransactionRepository
 from .services import CategoryService, TransactionService
 
@@ -75,16 +80,70 @@ def add(app: App, args: argparse.Namespace) -> int:
     return EXIT_OK
 
 
-@logged
-def list_transactions(app: App, args: argparse.Namespace) -> int:
-    limit = validators.parse_count(args.limit)
+def _optional(value: str | None, parse: Callable[[str], T]) -> T | None:
+    return None if value is None else parse(value)
+
+
+def _print_transactions(app: App, rows: Iterable[Transaction], empty: str) -> None:
     width = formatters.category_width(app.categories.names())
     found = False
-    for tx in app.transactions.list_recent(limit):
+    for tx in rows:
         print(formatters.format_transaction(tx, width))
         found = True
     if not found:
-        print("거래가 없습니다.")
+        print(empty)
+
+
+@logged
+def list_transactions(app: App, args: argparse.Namespace) -> int:
+    limit = validators.parse_count(args.limit)
+    _print_transactions(app, app.transactions.list_recent(limit), "거래가 없습니다.")
+    return EXIT_OK
+
+
+@logged
+def search(app: App, args: argparse.Namespace) -> int:
+    criteria = SearchFilter(
+        date_from=_optional(args.date_from, validators.parse_date),
+        date_to=_optional(args.date_to, validators.parse_date),
+        type=_optional(args.type, validators.parse_type),
+        category=_optional(args.category, validators.parse_name),
+        q=_optional(args.q, validators.parse_text),
+        tag=_optional(args.tag, validators.parse_text),
+    )
+    validators.check_range(criteria.date_from, criteria.date_to)
+    if criteria.category is not None:
+        app.categories.require(criteria.category)
+    _print_transactions(app, app.transactions.search(criteria), "검색 결과가 없습니다.")
+    return EXIT_OK
+
+
+@logged
+def update(app: App, args: argparse.Namespace) -> int:
+    transaction_id = validators.parse_id(args.id)
+    changes = TransactionChanges(
+        type=_optional(args.type, validators.parse_type),
+        date=_optional(args.date, validators.parse_date),
+        amount=_optional(args.amount, validators.parse_amount),
+        category=_optional(args.category, validators.parse_name),
+        memo=_optional(args.memo, validators.parse_text),
+        tags=_optional(args.tags, validators.parse_tags),
+    )
+    if changes == TransactionChanges():
+        raise ValidationError(
+            "바꿀 항목이 없습니다.",
+            "--date, --type, --category, --amount, --memo, --tags 중 하나 이상.",
+        )
+    app.transactions.update(transaction_id, changes)
+    print(f"[수정 완료] id={transaction_id}")
+    return EXIT_OK
+
+
+@logged
+def delete(app: App, args: argparse.Namespace) -> int:
+    transaction_id = validators.parse_id(args.id)
+    app.transactions.delete(transaction_id)
+    print(f"[삭제 완료] id={transaction_id}")
     return EXIT_OK
 
 
@@ -132,6 +191,12 @@ class Parser(argparse.ArgumentParser):
         sys.exit(EXIT_USAGE)
 
 
+def _add_period(parser: argparse.ArgumentParser) -> None:
+    # from은 예약어라 속성 이름을 따로 지정한다.
+    parser.add_argument("--from", dest="date_from", help="시작 날짜 (포함)")
+    parser.add_argument("--to", dest="date_to", help="종료 날짜 (포함)")
+
+
 def build_parser() -> argparse.ArgumentParser:
     # 기본값을 SUPPRESS로 두어야 명령 앞에 준 --data-dir을 하위 파서가 덮지 않는다.
     common = argparse.ArgumentParser(add_help=False)
@@ -162,6 +227,25 @@ def build_parser() -> argparse.ArgumentParser:
     sub.add_argument(
         "--limit", default=DEFAULT_LIMIT, help=f"출력 건수 (기본: {DEFAULT_LIMIT})"
     )
+
+    sub = command(commands, "search", "조건 검색 (최신순)", search)
+    _add_period(sub)
+    sub.add_argument("--category", help="카테고리")
+    sub.add_argument("--type", help="income 또는 expense")
+    sub.add_argument("--q", help="메모에 포함된 키워드 (대소문자 무시)")
+    sub.add_argument("--tag", help="태그 (정확히 일치)")
+
+    sub = command(commands, "update", "거래 수정 (바꿀 항목만 지정)", update)
+    sub.add_argument("--id", required=True, help="거래 id")
+    sub.add_argument("--date", help="YYYY-MM-DD")
+    sub.add_argument("--type", help="income 또는 expense")
+    sub.add_argument("--category", help="등록된 카테고리")
+    sub.add_argument("--amount", help="양의 정수")
+    sub.add_argument("--memo", help='메모 ("" 이면 비움)')
+    sub.add_argument("--tags", help='쉼표로 구분 ("" 이면 비움)')
+
+    sub = command(commands, "delete", "거래 삭제", delete)
+    sub.add_argument("--id", required=True, help="거래 id")
 
     category = command(commands, "category", "카테고리 관리")
     actions = category.add_subparsers(title="동작", required=True, metavar="<action>")
