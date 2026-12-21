@@ -11,24 +11,24 @@
 
 ## 2. `add` 하나가 저장되기까지
 
-| 순서 | 위치 | 하는 일 |
-| --- | --- | --- |
-| 1 | `__main__.py` → `cli.main` | 명령행을 해석해 `add`를 고름 |
-| 2 | `cli.run` | 로그를 준비하고 `App`(저장소와 서비스)을 만듦 |
-| 3 | `commands.add` | `ask`로 값을 하나씩 받고, 틀리면 다시 물음 |
-| 4 | `TransactionService.add` | 등록된 카테고리인지 확인 |
-| 5 | `TransactionRepository.add_many` | 번호를 발급해 `Transaction`을 만듦 |
-| 6 | `TransactionRepository.rewrite` | 기존 거래와 새 거래를 최신순으로 합침 |
-| 7 | `storage.write_jsonl` → `atomic_write` | 임시 파일에 쓰고 원본과 교체 |
+| 순서 | 위치                                   | 하는 일                                       |
+| ---- | -------------------------------------- | --------------------------------------------- |
+| 1    | `__main__.py` → `cli.main`             | 명령행을 해석해 `add`를 고름                  |
+| 2    | `cli.run`                              | 로그를 준비하고 `App`(저장소와 서비스)을 만듦 |
+| 3    | `commands.add`                         | `ask`로 값을 하나씩 받고, 틀리면 다시 물음    |
+| 4    | `TransactionService.add`               | 등록된 카테고리인지 확인                      |
+| 5    | `TransactionRepository.add_many`       | 번호를 발급해 `Transaction`을 만듦            |
+| 6    | `TransactionRepository.rewrite`        | 기존 거래와 새 거래를 최신순으로 합침         |
+| 7    | `storage.write_jsonl` → `atomic_write` | 임시 파일에 쓰고 원본과 교체                  |
 
 계층은 `cli → commands → services → repositories → storage` 한 방향입니다. 아래 계층은 위를 모릅니다.
 
-| 계층 | 아는 것 | 모르는 것 |
-| --- | --- | --- |
-| `commands` | 입력, 출력, 종료 코드 | 파일 구조 |
-| `services` | "사용 중 카테고리는 못 지움" 같은 규칙 | `input()`, `print()` |
-| `repositories` | 파일 이름, 정렬 순서, id | 업무 규칙 |
-| `storage` | 한 줄에 JSON 하나 | 거래가 무엇인지 |
+| 계층           | 아는 것                                | 모르는 것            |
+| -------------- | -------------------------------------- | -------------------- |
+| `commands`     | 입력, 출력, 종료 코드                  | 파일 구조            |
+| `services`     | "사용 중 카테고리는 못 지움" 같은 규칙 | `input()`, `print()` |
+| `repositories` | 파일 이름, 정렬 순서, id               | 업무 규칙            |
+| `storage`      | 한 줄에 JSON 하나                      | 거래가 무엇인지      |
 
 `csv_service.py`는 서비스 계층이지만 CSV 파일은 직접 읽고 씁니다. CSV는 저장소가 아니라 외부와 주고받는 형식이기 때문입니다.
 
@@ -103,16 +103,16 @@ add, update, delete, import는 모두 [`rewrite`](../budget_app/repositories.py)
 
 ## 8. 자주 나오는 문법
 
-| 문법 | 뜻 |
-| --- | --- |
-| `@dataclass(frozen=True)` | 필드만 적으면 생성자를 만들어 주고, 만든 뒤에는 값을 못 바꿈 |
-| `@property` | `tx.sort_key`처럼 괄호 없이 부르는 메서드 |
-| `@classmethod` | 객체 없이 `Transaction.from_record(...)`로 부르는 생성 함수 |
-| `[x for x in items if 조건]` | 조건에 맞는 것만 모은 리스트 |
-| `(x for x in items)` | 같은 모양이지만 하나씩 만드는 제너레이터 |
-| `lambda tx: tx.sort_key` | 이름 없는 짧은 함수 |
-| `*args, **kwargs` | 개수와 이름에 상관없이 인자를 받음 |
-| `raise X from None` | 원래 오류를 감추고 `X`를 던짐 |
+| 문법                         | 뜻                                                           |
+| ---------------------------- | ------------------------------------------------------------ |
+| `@dataclass(frozen=True)`    | 필드만 적으면 생성자를 만들어 주고, 만든 뒤에는 값을 못 바꿈 |
+| `@property`                  | `tx.sort_key`처럼 괄호 없이 부르는 메서드                    |
+| `@classmethod`               | 객체 없이 `Transaction.from_record(...)`로 부르는 생성 함수  |
+| `[x for x in items if 조건]` | 조건에 맞는 것만 모은 리스트                                 |
+| `(x for x in items)`         | 같은 모양이지만 하나씩 만드는 제너레이터                     |
+| `lambda tx: tx.sort_key`     | 이름 없는 짧은 함수                                          |
+| `*args, **kwargs`            | 개수와 이름에 상관없이 인자를 받음                           |
+| `raise X from None`          | 원래 오류를 감추고 `X`를 던짐                                |
 
 ## 9. 예상 질문
 

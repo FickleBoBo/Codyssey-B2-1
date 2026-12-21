@@ -19,13 +19,13 @@
 
 ## 개발 환경
 
-| 항목        | 값                                |
-| ----------- | --------------------------------- |
-| OS          | macOS 27.2.1                      |
-| Python      | 3.10.20                           |
-| Git         | 2.56.1                            |
-| 에디터      | VSCode (Ruff 0.17.8)              |
-| 외부 의존성 | 없음 (표준 라이브러리만 사용)     |
+| 항목        | 값                            |
+| ----------- | ----------------------------- |
+| OS          | macOS 27.2.1                  |
+| Python      | 3.10.20                       |
+| Git         | 2.56.1                        |
+| 에디터      | VSCode (Ruff 0.17.8)          |
+| 외부 의존성 | 없음 (표준 라이브러리만 사용) |
 
 ---
 
@@ -90,37 +90,37 @@ uvx ruff format --check . && uvx ruff check .   # uv 필요
 
 아래 명령 앞에는 `python -m budget_app`을 붙입니다.
 
-| 명령 | 설명 |
-| --- | --- |
-| `add` | 날짜, 타입, 카테고리, 금액, 메모, 태그를 차례로 입력 |
-| `list --limit 3` | 최신순 목록 (기본 20건) |
-| `search --from 2024-01-01 --to 2024-01-31` | 기간 검색 |
-| `search --type expense --category food --q 점심 --tag meal` | 조건 검색. 여러 조건은 모두 만족해야 함 |
-| `update --id TX-000001 --amount 18000 --memo "저녁"` | 지정한 항목만 수정 |
-| `delete --id TX-000001` | 삭제 |
-| `summary --month 2024-01 --top 3` | 월별 요약 |
-| `budget set --month 2024-01 --amount 500000` | 예산 저장 |
-| `budget show --month 2024-01` | 예산 조회 |
-| `category list` | 카테고리 목록 |
-| `category add --name hobby` | 카테고리 추가 (`--name`을 생략하면 대화형) |
-| `category remove --name hobby` | 카테고리 삭제 (`--name`을 생략하면 대화형) |
-| `export --out export.csv --month 2024-01` | 월 단위 내보내기 |
-| `export --out export.csv --from 2024-01-01 --to 2024-03-31` | 기간 내보내기 |
-| `import --from export.csv` | CSV 일괄 등록 |
-| `backup` | 데이터 파일을 zip으로 백업 |
+| 명령                                                        | 설명                                                 |
+| ----------------------------------------------------------- | ---------------------------------------------------- |
+| `add`                                                       | 날짜, 타입, 카테고리, 금액, 메모, 태그를 차례로 입력 |
+| `list --limit 3`                                            | 최신순 목록 (기본 20건)                              |
+| `search --from 2024-01-01 --to 2024-01-31`                  | 기간 검색                                            |
+| `search --type expense --category food --q 점심 --tag meal` | 조건 검색. 여러 조건은 모두 만족해야 함              |
+| `update --id TX-000001 --amount 18000 --memo "저녁"`        | 지정한 항목만 수정                                   |
+| `delete --id TX-000001`                                     | 삭제                                                 |
+| `summary --month 2024-01 --top 3`                           | 월별 요약                                            |
+| `budget set --month 2024-01 --amount 500000`                | 예산 저장                                            |
+| `budget show --month 2024-01`                               | 예산 조회                                            |
+| `category list`                                             | 카테고리 목록                                        |
+| `category add --name hobby`                                 | 카테고리 추가 (`--name`을 생략하면 대화형)           |
+| `category remove --name hobby`                              | 카테고리 삭제 (`--name`을 생략하면 대화형)           |
+| `export --out export.csv --month 2024-01`                   | 월 단위 내보내기                                     |
+| `export --out export.csv --from 2024-01-01 --to 2024-03-31` | 기간 내보내기                                        |
+| `import --from export.csv`                                  | CSV 일괄 등록                                        |
+| `backup`                                                    | 데이터 파일을 zip으로 백업                           |
 
 ### 동작 규칙
 
-| 항목 | 규칙 |
-| --- | --- |
-| 최신순 | 거래 날짜 내림차순, 같은 날짜는 id 내림차순 |
-| 입력 검증 | 대화형 입력은 틀리면 다시 묻고, 옵션 입력은 오류를 출력하고 종료 |
+| 항목          | 규칙                                                                  |
+| ------------- | --------------------------------------------------------------------- |
+| 최신순        | 거래 날짜 내림차순, 같은 날짜는 id 내림차순                           |
+| 입력 검증     | 대화형 입력은 틀리면 다시 묻고, 옵션 입력은 오류를 출력하고 종료      |
 | 기본 카테고리 | 카테고리 파일이 없거나 비면 `food, transport, rent, salary, etc` 생성 |
-| 카테고리 삭제 | 사용 중이면 차단하고 사용 건수를 알림. 마지막 1개도 차단 |
-| update | 옵션 방식. 하나 이상 지정. `--memo ""`, `--tags ""`는 비우기 |
-| delete | 확인 질문 없이 삭제. 삭제한 id는 다시 쓰지 않음 |
-| summary | TOP 기본값 3, 금액이 같으면 이름순 |
-| 검색 | `--q`는 메모 부분 일치(대소문자 무시), `--tag`는 정확히 일치 |
+| 카테고리 삭제 | 사용 중이면 차단하고 사용 건수를 알림. 마지막 1개도 차단              |
+| update        | 옵션 방식. 하나 이상 지정. `--memo ""`, `--tags ""`는 비우기          |
+| delete        | 확인 질문 없이 삭제. 삭제한 id는 다시 쓰지 않음                       |
+| summary       | TOP 기본값 3, 금액이 같으면 이름순                                    |
+| 검색          | `--q`는 메모 부분 일치(대소문자 무시), `--tag`는 정확히 일치          |
 
 `-`로 시작하는 값은 `--memo=-할인`처럼 `=`로 붙여 씁니다.
 
@@ -183,14 +183,14 @@ $ python -m budget_app delete --id TX-000009
 
 기본 폴더는 현재 위치의 `./data`이며 `--data-dir <폴더>`로 바꿉니다. 이 옵션은 명령 앞뒤 어디에 두어도 됩니다. 폴더와 파일은 처음 실행할 때 자동으로 만듭니다. 모두 UTF-8이고, JSONL은 한 줄에 JSON 객체 하나입니다.
 
-| 파일 | 내용 | 한 줄의 형태 |
-| --- | --- | --- |
-| `transactions.jsonl` | 거래 (최신순 저장) | `{"id":"TX-000001","type":"expense","date":"2024-01-15","amount":15000,"category":"food","memo":"점심","tags":["meal"]}` |
-| `categories.jsonl` | 카테고리 | `{"name":"food"}` |
-| `budgets.jsonl` | 월 예산 | `{"month":"2024-01","amount":500000}` |
-| `meta.json` | 다음 거래 번호 | `{"next_id":2}` |
-| `app.log` | 명령, 결과, 실행 시간 | 메모 내용은 기록하지 않음 |
-| `backups/` | `backup` 명령의 결과 | `backup-YYYYMMDD-HHMMSS.zip` |
+| 파일                 | 내용                  | 한 줄의 형태                                                                                                             |
+| -------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `transactions.jsonl` | 거래 (최신순 저장)    | `{"id":"TX-000001","type":"expense","date":"2024-01-15","amount":15000,"category":"food","memo":"점심","tags":["meal"]}` |
+| `categories.jsonl`   | 카테고리              | `{"name":"food"}`                                                                                                        |
+| `budgets.jsonl`      | 월 예산               | `{"month":"2024-01","amount":500000}`                                                                                    |
+| `meta.json`          | 다음 거래 번호        | `{"next_id":2}`                                                                                                          |
+| `app.log`            | 명령, 결과, 실행 시간 | 메모 내용은 기록하지 않음                                                                                                |
+| `backups/`           | `backup` 명령의 결과  | `backup-YYYYMMDD-HHMMSS.zip`                                                                                             |
 
 - 복구하려면 백업 zip을 데이터 폴더에 풀어 덮어씁니다.
 - 저장 파일은 프로그램으로만 수정하는 것을 전제로 합니다. 형식이 깨지거나 순서가 어긋난 줄을 읽으면 그 줄을 알려 주고 중단하지만, 손으로 고치다 생긴 id 중복까지 모두 잡아내지는 못합니다.
@@ -201,14 +201,14 @@ $ python -m budget_app delete --id TX-000009
 
 UTF-8, 첫 줄은 머리글입니다. 읽을 때는 BOM이 있어도 됩니다.
 
-| column | required | 설명 |
-| --- | --- | --- |
-| date | Y | YYYY-MM-DD |
-| type | Y | income / expense |
-| category | Y | 등록된 카테고리 |
-| amount | Y | 양의 정수 |
-| memo | N | 문자열 |
-| tags | N | 쉼표(,) 구분 문자열 |
+| column   | required | 설명                |
+| -------- | -------- | ------------------- |
+| date     | Y        | YYYY-MM-DD          |
+| type     | Y        | income / expense    |
+| category | Y        | 등록된 카테고리     |
+| amount   | Y        | 양의 정수           |
+| memo     | N        | 문자열              |
+| tags     | N        | 쉼표(,) 구분 문자열 |
 
 ```csv
 date,type,category,amount,memo,tags
@@ -227,12 +227,12 @@ date,type,category,amount,memo,tags
 
 오류는 스택트레이스 없이 `[오류] 원인`과 `[힌트] 해결 방법`으로 출력합니다.
 
-| 종료 코드 | 상황 |
-| --- | --- |
-| 0 | 정상 (검색 결과 없음, 데이터 없는 달 포함) |
-| 1 | 입력값 오류, 없는 id, 파일 문제, 손상된 데이터 |
-| 2 | 명령 사용법 오류 |
-| 130 | Ctrl+C 또는 입력 종료 |
+| 종료 코드 | 상황                                           |
+| --------- | ---------------------------------------------- |
+| 0         | 정상 (검색 결과 없음, 데이터 없는 달 포함)     |
+| 1         | 입력값 오류, 없는 id, 파일 문제, 손상된 데이터 |
+| 2         | 명령 사용법 오류                               |
+| 130       | Ctrl+C 또는 입력 종료                          |
 
 ---
 
