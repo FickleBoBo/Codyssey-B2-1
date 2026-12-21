@@ -52,7 +52,10 @@ def _lines_backward(path: Path, block_size: int) -> Iterator[bytes]:
             size = min(block_size, position)
             position -= size
             file.seek(position)
-            tail, *lines = (file.read(size) + tail).split(b"\n")
+            chunk = file.read(size) + tail
+            lines = chunk.split(b"\n")
+            # 첫 조각은 앞 블록에서 이어지는 줄일 수 있으므로 남겨 둔다.
+            tail = lines.pop(0)
             for line in reversed(lines):
                 yield line.rstrip(b"\r")
         yield tail.rstrip(b"\r")
@@ -76,15 +79,6 @@ def read_jsonl_reverse(path: Path, block_size: int = BLOCK_SIZE) -> Iterator[Rec
             yield _parse(path, raw)
 
 
-def _file_mode(path: Path) -> int:
-    """기존 파일의 권한을 유지하고, 새 파일이면 umask를 따른다."""
-    if path.exists():
-        return path.stat().st_mode & 0o777
-    mask = os.umask(0)
-    os.umask(mask)
-    return 0o666 & ~mask
-
-
 @contextmanager
 def atomic_write(path: Path, mode: str = "w") -> Iterator[IO[Any]]:
     """같은 폴더의 임시 파일에 쓴 뒤 os.replace로 교체한다.
@@ -92,18 +86,22 @@ def atomic_write(path: Path, mode: str = "w") -> Iterator[IO[Any]]:
     블록 안에서 예외가 나면 원본은 그대로이고 임시 파일만 지운다.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
+    # descriptor는 열린 임시 파일의 번호다. open()에 경로 대신 넘길 수 있다.
     descriptor, temp_name = tempfile.mkstemp(
         dir=path.parent, prefix=f".{path.name}.", suffix=".tmp"
     )
     temp = Path(temp_name)
-    temp.chmod(_file_mode(path))  # mkstemp는 0600으로 만든다.
-    text_options = {} if "b" in mode else {"encoding": "utf-8", "newline": ""}
+    temp.chmod(0o644)  # mkstemp는 본인만 읽을 수 있게 만든다.
+    if "b" in mode:  # 바이너리(zip)는 인코딩 설정을 받지 않는다.
+        text_options = {}
+    else:
+        text_options = {"encoding": "utf-8", "newline": ""}
     try:
         with open(descriptor, mode, **text_options) as file:
-            yield file
-            file.flush()
-            os.fsync(file.fileno())
-        os.replace(temp, path)
+            yield file  # with 블록 안의 코드가 여기서 실행된다.
+            file.flush()  # 파이썬 버퍼 -> 운영체제
+            os.fsync(file.fileno())  # 운영체제 -> 디스크
+        os.replace(temp, path)  # 원본과 한 번에 교체
     finally:
         temp.unlink(missing_ok=True)
 

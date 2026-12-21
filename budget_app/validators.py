@@ -1,7 +1,6 @@
 """문자열 입력을 검증된 값으로 바꾼다. 실패하면 ValidationError."""
 
 import re
-import unicodedata
 from datetime import date
 
 from .errors import ValidationError
@@ -14,7 +13,7 @@ ID_PREFIX = "TX-"
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
 _MONTH = re.compile(r"[0-9]{4}-(0[1-9]|1[0-2])")
 _DIGITS = re.compile(r"[0-9]+")
-_ID = re.compile(r"TX-([0-9]{6,})")
+_ID = re.compile(r"TX-[0-9]{6,}")
 
 
 def parse_text(value: str) -> str:
@@ -79,9 +78,7 @@ def parse_name(value: str) -> str:
     text = parse_text(value)
     if not text:
         raise ValidationError("카테고리 이름이 비어 있습니다.", "예: food")
-    if len(text) > MAX_NAME_LENGTH or any(
-        unicodedata.category(char).startswith("C") for char in text
-    ):
+    if len(text) > MAX_NAME_LENGTH or not text.isprintable():
         raise ValidationError(
             "카테고리 이름에 사용할 수 없는 값입니다.",
             f"제어 문자 없이 {MAX_NAME_LENGTH}자 이내로 입력해 주세요.",
@@ -91,8 +88,12 @@ def parse_name(value: str) -> str:
 
 def parse_tags(value: str) -> tuple[str, ...]:
     """쉼표로 나눈 뒤 빈 값과 중복을 제거한다. 입력 순서는 유지한다."""
-    parts = (part.strip() for part in parse_text(value).split(","))
-    return tuple(dict.fromkeys(part for part in parts if part))
+    tags: list[str] = []
+    for part in parse_text(value).split(","):
+        tag = part.strip()
+        if tag and tag not in tags:
+            tags.append(tag)
+    return tuple(tags)
 
 
 def parse_id(value: str) -> str:

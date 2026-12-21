@@ -35,10 +35,20 @@ class Transaction:
 
     @classmethod
     def from_new(cls, transaction_id: str, new: NewTransaction) -> "Transaction":
-        return cls(id=transaction_id, **asdict(new))
+        return cls(
+            id=transaction_id,
+            type=new.type,
+            date=new.date,
+            amount=new.amount,
+            category=new.category,
+            memo=new.memo,
+            tags=new.tags,
+        )
 
     def to_record(self) -> dict[str, Any]:
-        return {**asdict(self), "tags": list(self.tags)}
+        record = asdict(self)
+        record["tags"] = list(self.tags)  # JSON에는 튜플이 없다.
+        return record
 
     @classmethod
     def from_record(cls, record: dict[str, Any]) -> "Transaction":
@@ -98,7 +108,11 @@ class TransactionChanges:
     tags: tuple[str, ...] | None = None
 
     def apply(self, tx: Transaction) -> Transaction:
-        changes = {key: value for key, value in vars(self).items() if value is not None}
+        """바꿀 값만 반영한 새 거래를 만든다. 원래 거래는 그대로다."""
+        changes = {}
+        for name, value in asdict(self).items():
+            if value is not None:
+                changes[name] = value
         return replace(tx, **changes)
 
 
@@ -129,8 +143,7 @@ class MonthlySummary:
 @dataclass(frozen=True)
 class ImportResult:
     imported: int
-    skipped: tuple[tuple[int, str], ...]
-    """(행 번호, 사유)"""
+    skipped: tuple[tuple[int, str], ...]  # (행 번호, 사유) 목록
 
 
 @dataclass(frozen=True)

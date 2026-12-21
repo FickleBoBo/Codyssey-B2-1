@@ -50,13 +50,18 @@ class TransactionRepository:
     def _ordered(
         self, records: Iterable[storage.Record], *, descending: bool
     ) -> Iterator[Transaction]:
+        """레코드를 Transaction으로 바꾸면서 정렬 순서가 맞는지 확인한다."""
         previous: tuple[str, int] | None = None
         for record in records:
             transaction = _convert(self.path, record, Transaction.from_record)
             key = transaction.sort_key
-            if previous is not None and (
-                key >= previous if descending else key <= previous
-            ):
+            if previous is None:
+                in_order = True
+            elif descending:
+                in_order = key < previous
+            else:
+                in_order = key > previous
+            if not in_order:
                 content = json.dumps(record, ensure_ascii=False)
                 raise storage.corrupt(self.path, content, "정렬 순서 또는 id 중복")
             previous = key
@@ -86,7 +91,9 @@ class TransactionRepository:
         inserts: Iterable[Transaction] = (),
     ) -> None:
         """기존 거래에서 drop_ids를 빼고 inserts를 정렬 위치에 끼워 다시 쓴다."""
+        # 괄호로 만든 제너레이터라 파일을 한 줄씩 읽으며 거른다.
         kept = (tx for tx in self.iter_oldest_first() if tx.id not in drop_ids)
+        # merge는 정렬된 두 흐름을 앞에서부터 하나씩 비교해 합친다.
         merged = heapq.merge(
             kept,
             sorted(inserts, key=lambda tx: tx.sort_key),

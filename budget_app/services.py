@@ -137,6 +137,7 @@ class BudgetService:
             else:
                 expense += tx.amount
                 by_category[tx.category] += tx.amount
+        # 금액이 큰 순서(-붙임), 금액이 같으면 이름순.
         ranked = sorted(by_category.items(), key=lambda item: (-item[1], item[0]))
         budget = self._budgets.get(month)
         return MonthlySummary(

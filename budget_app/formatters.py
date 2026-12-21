@@ -10,21 +10,18 @@ AMOUNT_WIDTH = 10
 
 def clean(text: str) -> str:
     """줄바꿈, 탭, 터미널 제어 문자를 공백으로 바꿔 한 줄로 만든다."""
-    return "".join(
-        " " if unicodedata.category(char) in ("Cc", "Cf", "Zl", "Zp") else char
-        for char in text
-    )
+    return "".join(char if char.isprintable() else " " for char in text)
 
 
 def display_width(text: str) -> int:
-    return sum(
-        0
-        if unicodedata.combining(char)
-        else 2
-        if unicodedata.east_asian_width(char) in ("W", "F")
-        else 1
-        for char in text
-    )
+    """터미널에서 차지하는 칸 수. 한글처럼 넓은 문자는 2칸이다."""
+    width = 0
+    for char in text:
+        if unicodedata.east_asian_width(char) in ("W", "F"):
+            width += 2
+        else:
+            width += 1
+    return width
 
 
 def pad(text: str, width: int) -> str:
