@@ -81,10 +81,8 @@ class TransactionService:
         return itertools.islice(self._transactions.iter_newest_first(), limit)
 
     def search(self, criteria: SearchFilter) -> Iterator[Transaction]:
-        """최신순. 시작 날짜보다 과거에 도달하면 더 읽지 않는다."""
+        """조건에 맞는 거래를 최신순으로 하나씩 넘긴다."""
         for tx in self._transactions.iter_newest_first():
-            if criteria.date_from and tx.date < criteria.date_from:
-                return
             if criteria.matches(tx):
                 yield tx
 
@@ -127,9 +125,7 @@ class BudgetService:
         count = income = expense = 0
         by_category: Counter[str] = Counter()
         for tx in self._transactions.iter_newest_first():
-            if tx.date[:7] < month:
-                break  # 최신순이므로 이후에는 더 과거만 나온다.
-            if tx.date[:7] > month:
+            if tx.date[:7] != month:
                 continue
             count += 1
             if tx.type == "income":

@@ -213,7 +213,7 @@ def export(app: App, args: argparse.Namespace) -> int:
         date_from = max(date_from or "", f"{month}-01")
         date_to = min(date_to or "9999-99-99", f"{month}-31")
     criteria = SearchFilter(date_from=date_from, date_to=date_to)
-    count = app.csv.export(Path(args.out), criteria)
+    count = app.csv.export(Path(args.out), app.transactions.search(criteria))
     print(f"[완료] {args.out} ({count} records)")
     return EXIT_OK
 

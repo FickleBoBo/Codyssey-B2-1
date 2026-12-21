@@ -1,12 +1,12 @@
 """CSV 가져오기/내보내기. 스키마: date,type,category,amount,memo,tags"""
 
 import csv
-from collections.abc import Iterator
+from collections.abc import Iterable
 from pathlib import Path
 
 from . import storage, validators
 from .errors import ValidationError
-from .models import ImportResult, NewTransaction, SearchFilter, Transaction
+from .models import ImportResult, NewTransaction, Transaction
 from .repositories import TransactionRepository
 from .services import CategoryService
 
@@ -25,19 +25,14 @@ class CsvService:
         self._categories = categories
         self._data_dir = data_dir
 
-    def export(self, path: Path, criteria: SearchFilter) -> int:
-        """최신순으로 내보내고 건수를 반환한다."""
-        # samefile: 대소문자나 상대 경로가 달라도 같은 폴더인지 알아낸다.
-        if path.parent.exists() and path.parent.samefile(self._data_dir):
-            raise ValidationError(
-                "데이터 폴더 안에는 내보낼 수 없습니다.",
-                "원본 보호를 위해 --out을 다른 폴더로 지정해 주세요.",
-            )
+    def export(self, path: Path, rows: Iterable[Transaction]) -> int:
+        """rows를 받은 순서대로 내보내고 건수를 반환한다."""
+        self._check_output(path)
         count = 0
         with storage.atomic_write(path) as file:
             writer = csv.writer(file)
             writer.writerow(COLUMNS)
-            for tx in self._matching(criteria):
+            for tx in rows:
                 writer.writerow(
                     [tx.date, tx.type, tx.category, tx.amount, tx.memo]
                     + [",".join(tx.tags)]
@@ -45,12 +40,20 @@ class CsvService:
                 count += 1
         return count
 
-    def _matching(self, criteria: SearchFilter) -> Iterator[Transaction]:
-        for tx in self._transactions.iter_newest_first():
-            if criteria.date_from and tx.date < criteria.date_from:
-                return
-            if criteria.matches(tx):
-                yield tx
+    def _check_output(self, path: Path) -> None:
+        if path.is_dir():
+            raise ValidationError(
+                "--out이 폴더입니다.", "파일 이름까지 지정해 주세요. 예: export.csv"
+            )
+        folder = path.parent.resolve()
+        # 원본과 백업을 덮어쓰지 않도록 데이터 폴더와 그 하위 폴더를 막는다.
+        for parent in [folder, *folder.parents]:
+            # samefile: 대소문자가 달라도 같은 폴더인지 알아낸다.
+            if parent.exists() and parent.samefile(self._data_dir):
+                raise ValidationError(
+                    "데이터 폴더 안에는 내보낼 수 없습니다.",
+                    "--out을 다른 폴더로 지정해 주세요.",
+                )
 
     def import_file(self, path: Path) -> ImportResult:
         """유효한 행을 한 번에 저장한다. 잘못된 행은 건너뛰고 사유를 남긴다."""

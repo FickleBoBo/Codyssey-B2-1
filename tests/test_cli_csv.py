@@ -53,6 +53,34 @@ class CsvTest(CliTestCase):
         self.assertEqual(code, 1)
         self.assertEqual(target.read_bytes(), before)
 
+    def test_export_into_subfolder_or_folder_is_refused(self):
+        self.add("2024-01-01", 1)
+        self.run_cli("backup")
+        (archive,) = (self.data_dir / "backups").iterdir()
+        before = archive.read_bytes()
+        for out in (archive, self.root):
+            with self.subTest(out=out):
+                code, _, _ = self.run_cli(
+                    "export", "--out", str(out), "--month", "2024-01"
+                )
+                self.assertEqual(code, 1)
+        self.assertEqual(archive.read_bytes(), before)
+
+    def test_out_of_order_file_stops_every_full_read(self):
+        self.add("2024-01-01", 1)
+        path = self.data_dir / "transactions.jsonl"
+        line = path.read_text(encoding="utf-8")
+        newer = line.replace("2024-01-01", "2024-03-01").replace("000001", "000002")
+        path.write_text(line + newer, encoding="utf-8")
+        out = str(self.root / "x.csv")
+        for argv in (
+            ("search", "--from", "2024-02-01"),
+            ("summary", "--month", "2024-02"),
+            ("export", "--out", out, "--month", "2024-02"),
+        ):
+            with self.subTest(argv=argv):
+                self.assertEqual(self.run_cli(*argv)[0], 1)
+
     def test_bad_rows_are_skipped_with_bom(self):
         content = (
             HEADER
