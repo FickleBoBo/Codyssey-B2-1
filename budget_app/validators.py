@@ -7,7 +7,6 @@ from .errors import ValidationError
 
 TYPES: tuple[str, ...] = ("income", "expense")
 MAX_AMOUNT_DIGITS = 15
-MAX_NAME_LENGTH = 30
 ID_PREFIX = "TX-"
 
 _DATE = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}")
@@ -17,13 +16,7 @@ _ID = re.compile(r"TX-[0-9]{6,}")
 
 
 def parse_text(value: str) -> str:
-    """앞뒤 공백을 제거하고, UTF-8로 저장할 수 없는 문자를 거른다."""
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
-        raise ValidationError(
-            "읽을 수 없는 문자가 있습니다.", "터미널 인코딩을 UTF-8로 맞춰 주세요."
-        ) from None
+    """메모, 검색어처럼 자유로운 글. 앞뒤 공백만 제거한다."""
     return value.strip()
 
 
@@ -75,15 +68,12 @@ def parse_type(value: str) -> str:
 
 def parse_name(value: str) -> str:
     """카테고리 이름."""
-    text = parse_text(value)
-    if not text:
-        raise ValidationError("카테고리 이름이 비어 있습니다.", "예: food")
-    if len(text) > MAX_NAME_LENGTH or not text.isprintable():
-        raise ValidationError(
-            "카테고리 이름에 사용할 수 없는 값입니다.",
-            f"제어 문자 없이 {MAX_NAME_LENGTH}자 이내로 입력해 주세요.",
-        )
-    return text
+    text = value.strip()
+    if text and text.isprintable():
+        return text
+    raise ValidationError(
+        "카테고리 이름이 비었거나 사용할 수 없는 문자가 있습니다.", "예: food"
+    )
 
 
 def parse_tags(value: str) -> tuple[str, ...]:

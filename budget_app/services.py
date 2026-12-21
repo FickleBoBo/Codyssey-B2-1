@@ -49,7 +49,7 @@ class CategoryService:
                 f"없는 카테고리입니다: {name}", "category list로 확인해 주세요."
             )
         used = sum(
-            1 for tx in self._transactions.iter_oldest_first() if tx.category == name
+            1 for tx in self._transactions.iter_newest_first() if tx.category == name
         )
         if used:
             raise ConflictError(
@@ -126,10 +126,10 @@ class BudgetService:
     def summarize(self, month: str, top: int) -> MonthlySummary:
         count = income = expense = 0
         by_category: Counter[str] = Counter()
-        for tx in self._transactions.iter_oldest_first():
-            if tx.date[:7] > month:
-                break  # 날짜순이므로 이후에는 해당 월이 없다.
+        for tx in self._transactions.iter_newest_first():
             if tx.date[:7] < month:
+                break  # 최신순이므로 이후에는 더 과거만 나온다.
+            if tx.date[:7] > month:
                 continue
             count += 1
             if tx.type == "income":

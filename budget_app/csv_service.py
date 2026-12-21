@@ -14,14 +14,6 @@ REQUIRED_COLUMNS: tuple[str, ...] = ("date", "type", "category", "amount")
 COLUMNS: tuple[str, ...] = (*REQUIRED_COLUMNS, "memo", "tags")
 
 
-def _is_inside(path: Path, directory: Path) -> bool:
-    target = path.resolve()
-    return any(
-        candidate.exists() and candidate.samefile(directory)
-        for candidate in (target, *target.parents)
-    )
-
-
 class CsvService:
     def __init__(
         self,
@@ -34,8 +26,9 @@ class CsvService:
         self._data_dir = data_dir
 
     def export(self, path: Path, criteria: SearchFilter) -> int:
-        """날짜 오름차순으로 내보내고 건수를 반환한다."""
-        if _is_inside(path, self._data_dir):
+        """최신순으로 내보내고 건수를 반환한다."""
+        # samefile: 대소문자나 상대 경로가 달라도 같은 폴더인지 알아낸다.
+        if path.parent.exists() and path.parent.samefile(self._data_dir):
             raise ValidationError(
                 "데이터 폴더 안에는 내보낼 수 없습니다.",
                 "원본 보호를 위해 --out을 다른 폴더로 지정해 주세요.",
@@ -53,8 +46,8 @@ class CsvService:
         return count
 
     def _matching(self, criteria: SearchFilter) -> Iterator[Transaction]:
-        for tx in self._transactions.iter_oldest_first():
-            if criteria.date_to and tx.date > criteria.date_to:
+        for tx in self._transactions.iter_newest_first():
+            if criteria.date_from and tx.date < criteria.date_from:
                 return
             if criteria.matches(tx):
                 yield tx
@@ -92,10 +85,9 @@ class CsvService:
     def _read_header(cells: list[str]) -> list[str]:
         header = [cell.strip() for cell in cells]
         missing = [name for name in REQUIRED_COLUMNS if name not in header]
-        if missing or len(set(header)) != len(header):
-            problem = f"없는 열: {', '.join(missing)}" if missing else "중복된 열"
+        if missing:
             raise ValidationError(
-                f"CSV 머리글이 올바르지 않습니다 ({problem}).",
+                f"CSV에 필수 열이 없습니다: {', '.join(missing)}",
                 f"첫 줄을 {','.join(COLUMNS)} 형식으로 맞춰 주세요.",
             )
         return header

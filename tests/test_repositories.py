@@ -49,9 +49,8 @@ class RepositoryTest(unittest.TestCase):
         lines = self.repo.path.read_text(encoding="utf-8").splitlines()
         for content in (lines[::-1], [lines[0], lines[0]]):
             self.repo.path.write_text("\n".join(content), encoding="utf-8")
-            for reader in (self.repo.iter_oldest_first, self.repo.iter_newest_first):
-                with self.assertRaises(CorruptDataError):
-                    list(reader())
+            with self.assertRaises(CorruptDataError):
+                list(self.repo.iter_newest_first())
 
     def test_categories(self):
         store = CategoryStore(self.data_dir)

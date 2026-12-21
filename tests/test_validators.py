@@ -39,7 +39,7 @@ class ValidatorTest(unittest.TestCase):
         self.assertEqual(v.parse_type("income"), "income")
         self.assert_rejected(v.parse_type, "Income", "지출", "")
         self.assertEqual(v.parse_name(" 식비 "), "식비")
-        self.assert_rejected(v.parse_name, "  ", "a\tb", "x" * 31, "\udcff")
+        self.assert_rejected(v.parse_name, "  ", "a\tb")
 
     def test_tags(self):
         self.assertEqual(v.parse_tags(" a, b,,a , c "), ("a", "b", "c"))

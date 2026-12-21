@@ -10,8 +10,6 @@ from typing import IO, Any
 
 from .errors import CorruptDataError
 
-BLOCK_SIZE = 8192
-
 Record = dict[str, Any]
 
 
@@ -33,50 +31,14 @@ def _parse(path: Path, raw: bytes) -> Record:
     return record
 
 
-def _lines_forward(path: Path) -> Iterator[bytes]:
-    with path.open("rb") as file:
-        for line in file:
-            yield line.rstrip(b"\r\n")
-
-
-def _lines_backward(path: Path, block_size: int) -> Iterator[bytes]:
-    """파일 끝에서 블록 단위로 읽어 줄을 거꾸로 넘긴다.
-
-    바이트 상태에서 개행으로 나누므로 여러 바이트 문자가 블록 경계에 걸려도
-    잘리지 않는다. 아직 앞부분을 읽지 못한 조각(tail)은 다음 블록에 붙인다.
-    """
-    with path.open("rb") as file:
-        position = file.seek(0, os.SEEK_END)
-        tail = b""
-        while position > 0:
-            size = min(block_size, position)
-            position -= size
-            file.seek(position)
-            chunk = file.read(size) + tail
-            lines = chunk.split(b"\n")
-            # 첫 조각은 앞 블록에서 이어지는 줄일 수 있으므로 남겨 둔다.
-            tail = lines.pop(0)
-            for line in reversed(lines):
-                yield line.rstrip(b"\r")
-        yield tail.rstrip(b"\r")
-
-
 def read_jsonl(path: Path) -> Iterator[Record]:
-    """앞에서부터 한 줄씩 읽는다. 파일이 없으면 아무것도 넘기지 않는다."""
+    """한 줄씩 읽어 넘긴다. 파일이 없으면 아무것도 넘기지 않는다."""
     if not path.exists():
         return
-    for raw in _lines_forward(path):
-        if raw.strip():
-            yield _parse(path, raw)
-
-
-def read_jsonl_reverse(path: Path, block_size: int = BLOCK_SIZE) -> Iterator[Record]:
-    """뒤에서부터 한 줄씩 읽는다."""
-    if not path.exists():
-        return
-    for raw in _lines_backward(path, block_size):
-        if raw.strip():
-            yield _parse(path, raw)
+    with path.open("rb") as file:
+        for line in file:  # 파일 객체는 한 줄씩 읽어 준다.
+            if line.strip():
+                yield _parse(path, line.rstrip(b"\r\n"))
 
 
 @contextmanager

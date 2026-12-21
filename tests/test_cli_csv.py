@@ -25,8 +25,8 @@ class CsvTest(CliTestCase):
         self.add("2024-02-01", 3)
         rows, message = self.export("--month", "2024-01")
         self.assertIn("(2 records)", message)
-        self.assertEqual([row["date"] for row in rows], ["2024-01-01", "2024-01-31"])
-        self.assertEqual(rows[1]["memo"], '쉼표, "따옴표"')
+        self.assertEqual([row["date"] for row in rows], ["2024-01-31", "2024-01-01"])
+        self.assertEqual(rows[0]["memo"], '쉼표, "따옴표"')
 
         self.data_dir = self.root / "copy"
         code, out, err = self.run_cli("import", "--from", str(self.root / "out.csv"))

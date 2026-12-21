@@ -31,7 +31,10 @@ def _category_name(record: storage.Record) -> str:
 
 
 class TransactionRepository:
-    """transactions.jsonl은 항상 (date, id 번호) 오름차순이다."""
+    """transactions.jsonl은 항상 최신순((date, id 번호) 내림차순)이다.
+
+    그래서 앞에서부터 읽기만 하면 최신 거래가 먼저 나온다.
+    """
 
     def __init__(self, data_dir: Path) -> None:
         self.path = data_dir / "transactions.jsonl"
@@ -41,27 +44,13 @@ class TransactionRepository:
         if not self.path.exists():
             storage.write_jsonl(self.path, [])
 
-    def iter_oldest_first(self) -> Iterator[Transaction]:
-        return self._ordered(storage.read_jsonl(self.path), descending=False)
-
     def iter_newest_first(self) -> Iterator[Transaction]:
-        return self._ordered(storage.read_jsonl_reverse(self.path), descending=True)
-
-    def _ordered(
-        self, records: Iterable[storage.Record], *, descending: bool
-    ) -> Iterator[Transaction]:
-        """레코드를 Transaction으로 바꾸면서 정렬 순서가 맞는지 확인한다."""
+        """파일을 한 줄씩 읽으며 Transaction을 넘긴다. 순서가 어긋나면 오류."""
         previous: tuple[str, int] | None = None
-        for record in records:
+        for record in storage.read_jsonl(self.path):
             transaction = _convert(self.path, record, Transaction.from_record)
             key = transaction.sort_key
-            if previous is None:
-                in_order = True
-            elif descending:
-                in_order = key < previous
-            else:
-                in_order = key > previous
-            if not in_order:
+            if previous is not None and key >= previous:
                 content = json.dumps(record, ensure_ascii=False)
                 raise storage.corrupt(self.path, content, "정렬 순서 또는 id 중복")
             previous = key
@@ -92,12 +81,13 @@ class TransactionRepository:
     ) -> None:
         """기존 거래에서 drop_ids를 빼고 inserts를 정렬 위치에 끼워 다시 쓴다."""
         # 괄호로 만든 제너레이터라 파일을 한 줄씩 읽으며 거른다.
-        kept = (tx for tx in self.iter_oldest_first() if tx.id not in drop_ids)
+        kept = (tx for tx in self.iter_newest_first() if tx.id not in drop_ids)
         # merge는 정렬된 두 흐름을 앞에서부터 하나씩 비교해 합친다.
         merged = heapq.merge(
             kept,
-            sorted(inserts, key=lambda tx: tx.sort_key),
+            sorted(inserts, key=lambda tx: tx.sort_key, reverse=True),
             key=lambda tx: tx.sort_key,
+            reverse=True,  # 두 흐름 모두 큰 값이 먼저다.
         )
         storage.write_jsonl(self.path, (tx.to_record() for tx in merged))
 
@@ -110,7 +100,7 @@ class TransactionRepository:
     def _next_number(self) -> int:
         records = list(storage.read_jsonl(self.meta_path))
         if not records:
-            numbers = (tx.sort_key[1] for tx in self.iter_oldest_first())
+            numbers = (tx.sort_key[1] for tx in self.iter_newest_first())
             return max(numbers, default=0) + 1
         number = records[0].get("next_id")
         if type(number) is not int or number < 1:
