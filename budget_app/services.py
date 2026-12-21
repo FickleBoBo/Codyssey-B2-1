@@ -1,0 +1,66 @@
+"""업무 규칙. input()과 print()를 쓰지 않는다."""
+
+import itertools
+from collections.abc import Iterator
+
+from .errors import ConflictError, NotFoundError, ValidationError
+from .models import NewTransaction, Transaction
+from .repositories import CategoryStore, TransactionRepository
+
+
+class CategoryService:
+    def __init__(
+        self, categories: CategoryStore, transactions: TransactionRepository
+    ) -> None:
+        self._categories = categories
+        self._transactions = transactions
+
+    def names(self) -> list[str]:
+        return self._categories.names()
+
+    def require(self, name: str) -> str:
+        """등록된 카테고리면 그대로 반환한다."""
+        if name in self._categories.names():
+            return name
+        raise ValidationError(
+            f"등록되지 않은 카테고리입니다: {name}",
+            "category list로 확인하거나 category add로 등록해 주세요.",
+        )
+
+    def add(self, name: str) -> None:
+        if name in self._categories.names():
+            raise ConflictError(
+                f"이미 있는 카테고리입니다: {name}", "category list로 확인해 주세요."
+            )
+        self._categories.add(name)
+
+    def remove(self, name: str) -> None:
+        if name not in self._categories.names():
+            raise NotFoundError(
+                f"없는 카테고리입니다: {name}", "category list로 확인해 주세요."
+            )
+        used = sum(
+            1 for tx in self._transactions.iter_oldest_first() if tx.category == name
+        )
+        if used:
+            raise ConflictError(
+                f"사용 중인 카테고리는 삭제할 수 없습니다: {name} ({used}건)",
+                f"search --category {name} 로 확인한 뒤 수정하거나 삭제해 주세요.",
+            )
+        self._categories.remove(name)
+
+
+class TransactionService:
+    def __init__(
+        self, transactions: TransactionRepository, categories: CategoryService
+    ) -> None:
+        self._transactions = transactions
+        self._categories = categories
+
+    def add(self, new: NewTransaction) -> Transaction:
+        self._categories.require(new.category)
+        (added,) = self._transactions.add_many([new])
+        return added
+
+    def list_recent(self, limit: int) -> Iterator[Transaction]:
+        return itertools.islice(self._transactions.iter_newest_first(), limit)
